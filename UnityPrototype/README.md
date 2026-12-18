@@ -1,19 +1,24 @@
 # Terra Machines 3D — Unity comparison prototype
 
-This is an isolated Unity prototype. It does not replace or modify the Godot project.
+This is an isolated Unity prototype. It does not replace or modify the Godot game.
 
 ## Target
-- Android
-- Unity 6 LTS (open with a current Unity 6 LTS editor)
-- Universal Render Pipeline can be added after the baseline project opens and runs.
+- Android, landscape orientation
+- Unity 6 (6000.0 LTS line)
+- Stylized construction-yard visual direction
 
-## First comparison milestone
-The runtime bootstrap creates a small construction yard, a third-person camera, a simple operator and an excavator silhouette. This first pass is a technical engine/rendering comparison only; it is not the final vehicle or character art.
+## Current comparison milestone
+The runtime bootstrap builds a test yard, workshop, stockpile, an excavator blockout with separate track rollers, cab glazing, articulated boom, dipper, bucket teeth and visible hydraulic cylinders, plus a stylized construction operator with helmet, face, high-visibility vest and articulated-looking limbs.
 
-## Open
-1. Open the `UnityPrototype` folder in Unity Hub.
-2. Let Unity import the project.
-3. Open the empty sample scene or create a new scene and press Play. The runtime bootstrap builds the test yard automatically.
-4. For Android, install Android Build Support, SDK/NDK tools and OpenJDK through Unity Hub.
+**Important:** these are procedural prototype meshes made from Unity primitives, not final production assets. The goal is to compare the rendering pipeline and proportions before investing in final Blender models, textures, rigging and animations.
 
-The Godot project remains in the repository root and continues on its own branch.
+## Open in Unity
+1. Install a Unity 6 LTS Editor through Unity Hub.
+2. Open this `UnityPrototype` folder as a separate project.
+3. Wait for scripts to compile. The editor setup script creates the comparison scene and configures a landscape Android application identifier.
+4. Open `Assets/Scenes/Comparison.unity` and press Play.
+
+## Android build
+In Unity Hub, add Android Build Support, Android SDK & NDK Tools, and OpenJDK to the installed Editor. Then use File → Build Settings → Android → Switch Platform → Build.
+
+The Godot project remains in the repository root and continues independently.
