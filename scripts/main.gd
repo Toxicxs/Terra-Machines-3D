@@ -732,69 +732,160 @@ func _build_player() -> void:
     player.name = "PlayerCharacter"
     player.position = Vector3(2.5, 0.15, 8.0)
     player_body = Node3D.new()
-    player_body.name = "AnimatedHumanRig"
+    player_body.name = "DetailedOperatorRig"
     player.add_child(player_body)
+
+    var workwear := StandardMaterial3D.new()
+    workwear.albedo_color = Color(0.86, 0.30, 0.055)
+    workwear.roughness = 0.88
+    var skin := StandardMaterial3D.new()
+    skin.albedo_color = Color(0.66, 0.43, 0.30)
+    skin.roughness = 0.9
+    var helmet_mat := StandardMaterial3D.new()
+    helmet_mat.albedo_color = Color(0.98, 0.63, 0.055)
+    helmet_mat.roughness = 0.62
+    var reflective := StandardMaterial3D.new()
+    reflective.albedo_color = Color(0.95, 0.83, 0.24)
+    reflective.emission_enabled = true
+    reflective.emission = Color(0.18, 0.12, 0.025)
+    var boot_mat := StandardMaterial3D.new()
+    boot_mat.albedo_color = Color(0.045, 0.055, 0.06)
+    boot_mat.roughness = 0.95
+
     var torso := MeshInstance3D.new()
     var torso_mesh := CapsuleMesh.new()
-    torso_mesh.radius = 0.32
-    torso_mesh.height = 0.92
+    torso_mesh.radius = 0.30
+    torso_mesh.height = 0.88
     torso.mesh = torso_mesh
-    torso.position.y = 1.12
-    var shirt := StandardMaterial3D.new()
-    shirt.albedo_color = Color(0.88, 0.42, 0.08)
-    shirt.roughness = 0.86
-    torso.material_override = shirt
+    torso.position = Vector3(0, 1.20, 0)
+    torso.material_override = workwear
     player_body.add_child(torso)
+
     var vest := MeshInstance3D.new()
     var vest_mesh := BoxMesh.new()
-    vest_mesh.size = Vector3(0.58, 0.52, 0.12)
+    vest_mesh.size = Vector3(0.58, 0.58, 0.31)
     vest.mesh = vest_mesh
-    vest.position = Vector3(0, 1.16, -0.255)
+    vest.position = Vector3(0, 1.22, -0.015)
     var vest_mat := StandardMaterial3D.new()
-    vest_mat.albedo_color = Color(0.94, 0.72, 0.12)
+    vest_mat.albedo_color = Color(0.98, 0.57, 0.035)
+    vest_mat.roughness = 0.82
     vest.material_override = vest_mat
     player_body.add_child(vest)
+    for side in [-1.0, 1.0]:
+        var stripe := MeshInstance3D.new()
+        var stripe_mesh := BoxMesh.new()
+        stripe_mesh.size = Vector3(0.075, 0.52, 0.012)
+        stripe.mesh = stripe_mesh
+        stripe.position = Vector3(side * 0.19, 1.22, -0.176)
+        stripe.material_override = reflective
+        player_body.add_child(stripe)
+    var vest_band := MeshInstance3D.new()
+    var band_mesh := BoxMesh.new()
+    band_mesh.size = Vector3(0.59, 0.075, 0.018)
+    vest_band.mesh = band_mesh
+    vest_band.position = Vector3(0, 1.02, -0.18)
+    vest_band.material_override = reflective
+    player_body.add_child(vest_band)
+
     var head := MeshInstance3D.new()
     var head_mesh := SphereMesh.new()
-    head_mesh.radius = 0.23
-    head_mesh.height = 0.46
+    head_mesh.radius = 0.215
+    head_mesh.height = 0.43
     head.mesh = head_mesh
-    head.position = Vector3(0, 1.83, 0)
-    var skin := StandardMaterial3D.new()
-    skin.albedo_color = Color(0.68, 0.42, 0.27)
+    head.position = Vector3(0, 1.88, 0)
     head.material_override = skin
     player_body.add_child(head)
-    var helmet := MeshInstance3D.new()
-    var helmet_mesh := SphereMesh.new()
-    helmet_mesh.radius = 0.26
-    helmet_mesh.height = 0.18
-    helmet.mesh = helmet_mesh
-    helmet.position = Vector3(0, 2.02, 0)
-    var helmet_mat := StandardMaterial3D.new()
-    helmet_mat.albedo_color = Color(0.95, 0.62, 0.08)
-    helmet.material_override = helmet_mat
-    player_body.add_child(helmet)
-    var pants := Color(0.12, 0.19, 0.25)
+    var nose := MeshInstance3D.new()
+    var nose_mesh := SphereMesh.new()
+    nose_mesh.radius = 0.055
+    nose_mesh.height = 0.11
+    nose.mesh = nose_mesh
+    nose.scale = Vector3(0.7, 0.9, 0.7)
+    nose.position = Vector3(0, 1.86, -0.205)
+    nose.material_override = skin
+    player_body.add_child(nose)
+    for side in [-1.0, 1.0]:
+        var ear := MeshInstance3D.new()
+        var ear_mesh := SphereMesh.new()
+        ear_mesh.radius = 0.065
+        ear_mesh.height = 0.12
+        ear.mesh = ear_mesh
+        ear.position = Vector3(side * 0.205, 1.87, 0)
+        ear.material_override = skin
+        player_body.add_child(ear)
+
+    var helmet_shell := MeshInstance3D.new()
+    var shell_mesh := SphereMesh.new()
+    shell_mesh.radius = 0.245
+    shell_mesh.height = 0.20
+    helmet_shell.mesh = shell_mesh
+    helmet_shell.position = Vector3(0, 2.075, 0.005)
+    helmet_shell.material_override = helmet_mat
+    player_body.add_child(helmet_shell)
+    var helmet_brim := MeshInstance3D.new()
+    var brim_mesh := CylinderMesh.new()
+    brim_mesh.top_radius = 0.265
+    brim_mesh.bottom_radius = 0.29
+    brim_mesh.height = 0.035
+    helmet_brim.mesh = brim_mesh
+    helmet_brim.position = Vector3(0, 2.025, -0.015)
+    helmet_brim.material_override = helmet_mat
+    player_body.add_child(helmet_brim)
+    var helmet_ridge := MeshInstance3D.new()
+    var ridge_mesh := BoxMesh.new()
+    ridge_mesh.size = Vector3(0.055, 0.055, 0.32)
+    helmet_ridge.mesh = ridge_mesh
+    helmet_ridge.position = Vector3(0, 2.14, 0)
+    helmet_ridge.material_override = helmet_mat
+    player_body.add_child(helmet_ridge)
+
     player_leg_left = Node3D.new()
-    player_leg_left.position = Vector3(-0.17, 0.76, 0)
+    player_leg_left.position = Vector3(-0.17, 0.78, 0)
     player_leg_left.name = "LeftLegPivot"
     player_body.add_child(player_leg_left)
-    _make_limb(player_leg_left, "LeftLeg", 0.78, 0.14, pants)
+    _make_limb(player_leg_left, "LeftTrouserLeg", 0.76, 0.145, Color(0.105, 0.16, 0.21))
     player_leg_right = Node3D.new()
-    player_leg_right.position = Vector3(0.17, 0.76, 0)
+    player_leg_right.position = Vector3(0.17, 0.78, 0)
     player_leg_right.name = "RightLegPivot"
     player_body.add_child(player_leg_right)
-    _make_limb(player_leg_right, "RightLeg", 0.78, 0.14, pants)
+    _make_limb(player_leg_right, "RightTrouserLeg", 0.76, 0.145, Color(0.105, 0.16, 0.21))
+    for side in [-1.0, 1.0]:
+        var boot := MeshInstance3D.new()
+        var boot_mesh := BoxMesh.new()
+        boot_mesh.size = Vector3(0.27, 0.17, 0.38)
+        boot.mesh = boot_mesh
+        boot.position = Vector3(side * 0.17, 0.13, -0.07)
+        boot.material_override = boot_mat
+        player_body.add_child(boot)
+
     player_arm_left = Node3D.new()
-    player_arm_left.position = Vector3(-0.39, 1.48, 0)
+    player_arm_left.position = Vector3(-0.39, 1.50, 0)
     player_arm_left.name = "LeftArmPivot"
     player_body.add_child(player_arm_left)
-    _make_limb(player_arm_left, "LeftArm", 0.72, 0.105, shirt.albedo_color)
+    _make_limb(player_arm_left, "LeftWorkwearSleeve", 0.68, 0.115, workwear)
     player_arm_right = Node3D.new()
-    player_arm_right.position = Vector3(0.39, 1.48, 0)
+    player_arm_right.position = Vector3(0.39, 1.50, 0)
     player_arm_right.name = "RightArmPivot"
     player_body.add_child(player_arm_right)
-    _make_limb(player_arm_right, "RightArm", 0.72, 0.105, shirt.albedo_color)
+    _make_limb(player_arm_right, "RightWorkwearSleeve", 0.68, 0.115, workwear)
+    for side in [-1.0, 1.0]:
+        var glove := MeshInstance3D.new()
+        var glove_mesh := SphereMesh.new()
+        glove_mesh.radius = 0.105
+        glove_mesh.height = 0.18
+        glove.mesh = glove_mesh
+        glove.position = Vector3(side * 0.39, 0.78, -0.015)
+        glove.material_override = boot_mat
+        player_body.add_child(glove)
+        var shoulder := MeshInstance3D.new()
+        var shoulder_mesh := SphereMesh.new()
+        shoulder_mesh.radius = 0.15
+        shoulder_mesh.height = 0.24
+        shoulder.mesh = shoulder_mesh
+        shoulder.position = Vector3(side * 0.38, 1.48, 0)
+        shoulder.material_override = workwear
+        player_body.add_child(shoulder)
+
     var collision := CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
     shape.radius = 0.32
