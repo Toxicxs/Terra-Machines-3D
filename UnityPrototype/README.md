@@ -1,6 +1,6 @@
 # Terra Machines 3D — Unity comparison prototype
 
-This is an isolated Unity prototype. It does not replace or modify the Godot game.
+This is an isolated Unity prototype in the existing repository. It does not replace or modify the Godot game.
 
 ## Target
 - Android, landscape orientation
@@ -18,17 +18,17 @@ The runtime bootstrap builds a test yard, workshop, stockpile, an excavator bloc
 3. Wait for scripts to compile. The editor setup script creates the comparison scene and configures a landscape Android application identifier.
 4. Open `Assets/Scenes/Comparison.unity` and press Play.
 
-## Generate an Android APK with GitHub Actions
-The repository now includes `.github/workflows/build-unity-android.yml`. It builds an APK when manually dispatched or when Unity prototype files change on the `unity-prototype` branch.
+## Can GitHub Actions generate the APK?
+**Yes.** The repository contains `.github/workflows/build-unity-android.yml`, which uses GameCI to build an Android APK and upload it as a GitHub Actions artifact.
 
-**One-time requirement:** GitHub Actions needs a valid Unity license file stored as a repository Actions secret named `UNITY_LICENSE`. The workflow cannot activate Unity without it.
+There is one important limitation: the Unity Editor must be activated with a valid license before GameCI can build. For the hosted GitHub runner, the supported GameCI setup uses a Unity license supplied securely as an Actions secret named `UNITY_LICENSE`. The license must not be committed to the repository.
 
-For a Unity Personal license, generate an activation request for the same Unity Editor version on a machine with Unity installed, submit the generated `.alf` request through Unity's official license activation page, download the returned `.ulf` license file, then add its full contents in GitHub:
-- Repository → Settings → Secrets and variables → Actions
-- New repository secret
-- Name: `UNITY_LICENSE`
-- Value: full contents of the `.ulf` file
+To respect the no-secret setup requested for this test, the workflow now behaves safely:
+- It always checks the Unity project structure and validates the package manifest.
+- If `UNITY_LICENSE` is available, it runs the Unity Android APK build and uploads the APK.
+- If no license secret is configured, it reports that the project validation passed and skips the APK build instead of failing with a misleading build error.
 
-Do not commit the license file to the repository or share it in chat. Once the secret is configured, open Actions → **Unity Android APK** → Run workflow. The generated APK will be available under the successful run's Artifacts section.
+Without a GitHub secret, a lawful alternative is to build locally using Unity Hub on a computer where Unity is already activated, then upload the resulting APK to GitHub. A self-hosted GitHub Actions runner on that licensed computer is another option; a standard hosted runner cannot reuse a license activated on a different machine.
 
+## Godot project
 The Godot project remains in the repository root and continues independently.
