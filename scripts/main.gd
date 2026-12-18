@@ -1390,7 +1390,7 @@ func _leave_tracks() -> void:
         oldest.queue_free()
 
 func _select_machine(index: int) -> void:
-    machine_mode = clampi(index, 0, 7)
+    machine_mode = clampi(index, 0, 8)
     match machine_mode:
         0:
             active_machine = machine
