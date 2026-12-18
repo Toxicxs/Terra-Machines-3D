@@ -66,6 +66,8 @@ func _build_world() -> void:
     _make_box("Workshop", Vector3(0, 2.5, -24), Vector3(24, 5, 12), Color(0.22,0.25,0.28))
     _make_box("FuelTank", Vector3(-17, 1.8, -8), Vector3(4, 3.6, 4), Color(0.85,0.55,0.12))
     material_pile = _make_box("MaterialPile", Vector3(16, 1.2, 14), Vector3(12, 2.4, 9), Color(0.48,0.36,0.23))
+    _make_box("DeliveryPad", Vector3(-14, 0.03, -17), Vector3(12, 0.08, 10), Color(0.72, 0.58, 0.2))
+    _make_box("DeliveryMarker", Vector3(-14, 0.12, -17), Vector3(0.35, 0.12, 8), Color(0.95, 0.82, 0.25))
     for i in range(8):
         _make_box("RoadBarrier", Vector3(-12 + i * 3.4, 0.55, 5), Vector3(2.5, 1.1, 0.45), Color(0.9,0.72,0.18))
 
@@ -188,6 +190,12 @@ func _build_hud() -> void:
     unload_button.custom_minimum_size = Vector2(230, 48)
     unload_button.pressed.connect(_unload_material)
     hud.add_child(unload_button)
+    var truck_unload_button := Button.new()
+    truck_unload_button.text = "DESCARREGAR CAMINHÃO"
+    truck_unload_button.position = Vector2(20, 70)
+    truck_unload_button.custom_minimum_size = Vector2(230, 44)
+    truck_unload_button.pressed.connect(_unload_truck_cargo)
+    hud.add_child(truck_unload_button)
     var help := Label.new()
     help.text = "W/S: acelerar e ré   •   A/D: virar"
     help.position = Vector2(20, 130)
@@ -325,6 +333,19 @@ func _scoop_material() -> void:
         mission_label.text = "MATERIAL RECOLHIDO • Pilha restante: %d/20" % pile_remaining
     else:
         mission_label.text = "Abaixe a lança e feche a caçamba para recolher"
+
+func _unload_truck_cargo() -> void:
+    if active_machine != truck:
+        mission_label.text = "Selecione o CAMINHÃO para descarregar a carga"
+        return
+    if truck.global_position.distance_to(Vector3(-14, 0, -17)) > 9.0:
+        mission_label.text = "Leve o caminhão até a área de entrega marcada"
+        return
+    var unloaded := truck.unload_cargo()
+    if unloaded <= 0:
+        mission_label.text = "O caminhão está vazio • Carregue-o na escavadeira"
+        return
+    mission_label.text = "ENTREGA CONCLUÍDA • %d unidades descarregadas na área de estoque" % unloaded
 
 func _unload_material() -> void:
     if active_machine != excavator:
