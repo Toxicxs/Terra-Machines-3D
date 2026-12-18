@@ -1129,7 +1129,7 @@ func _decorate_heavy_vehicle(vehicle: Node3D, width: float, length: float, cab_h
             var vent := _vehicle_part(vehicle,
                 Vector3(side * width * 0.53, 1.02 + float(vent_index) * 0.075, length * 0.12),
                 Vector3(0.025, 0.025, 0.48), silver.albedo_color)
-                vent.name = "CoolingVent"
+            vent.name = "CoolingVent"
 
     # Giroflex de segurança no teto da cabine.
     var beacon_base := MeshInstance3D.new()
