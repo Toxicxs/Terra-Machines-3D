@@ -176,7 +176,7 @@ func _build_world() -> void:
     world_environment = env
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color(0.82, 0.88, 1.0)
-    environment.ambient_light_energy = 0.95
+    environment.ambient_light_energy = 1.08
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     environment.tonemap_exposure = 1.08
     environment.tonemap_white = 1.15
@@ -188,8 +188,8 @@ func _build_world() -> void:
     var sun := DirectionalLight3D.new()
     world_sun = sun
     sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.45
-    sun.light_color = Color(1.0, 0.91, 0.76)
+    sun.light_energy = 1.32
+    sun.light_color = Color(1.0, 0.88, 0.68)
     sun.shadow_enabled = true
     sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
     add_child(sun)
@@ -419,6 +419,7 @@ func _build_terrain_details() -> void:
         var soil_detail := StandardMaterial3D.new()
         soil_detail.albedo_color = Color(0.34 + float(i % 3) * 0.025, 0.255 + float(i % 2) * 0.025, 0.17)
         soil_detail.roughness = 1.0
+        soil_detail.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
         mound.material_override = soil_detail
         add_child(mound)
 
@@ -446,6 +447,7 @@ func _build_compacted_routes() -> void:
         var stone_mat := StandardMaterial3D.new()
         stone_mat.albedo_color = Color(0.28 + float(i % 4) * 0.035, 0.25 + float(i % 3) * 0.025, 0.20)
         stone_mat.roughness = 1.0
+        stone_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
         pebble.material_override = stone_mat
         add_child(pebble)
 
@@ -460,6 +462,7 @@ func _make_compacted_strip(start: Vector3, finish: Vector3, width: float, tint: 
     var strip_mat := StandardMaterial3D.new()
     strip_mat.albedo_color = tint
     strip_mat.roughness = 1.0
+    strip_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     strip.material_override = strip_mat
     add_child(strip)
 
@@ -621,8 +624,10 @@ func _vehicle_part(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> 
     part.position = pos
     var mat := StandardMaterial3D.new()
     mat.albedo_color = tint
-    mat.metallic = 0.18
-    mat.roughness = 0.72
+    # Materiais estilizados: cores limpas e resposta de luz toon em toda a frota.
+    mat.metallic = 0.06
+    mat.roughness = 0.88
+    mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     part.material_override = mat
     parent.add_child(part)
     return part
@@ -632,25 +637,30 @@ func _decorate_heavy_vehicle(vehicle: Node3D, width: float, length: float, cab_h
         return
     var dark_metal := StandardMaterial3D.new()
     dark_metal.albedo_color = Color(0.075, 0.09, 0.10)
-    dark_metal.metallic = 0.42
-    dark_metal.roughness = 0.52
+    dark_metal.metallic = 0.12
+    dark_metal.roughness = 0.82
+    dark_metal.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     var glass := StandardMaterial3D.new()
     glass.albedo_color = Color(0.075, 0.20, 0.27, 0.68)
     glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    glass.metallic = 0.18
-    glass.roughness = 0.22
+    glass.metallic = 0.08
+    glass.roughness = 0.38
+    glass.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     var lamp := StandardMaterial3D.new()
     lamp.albedo_color = Color(1.0, 0.82, 0.42)
     lamp.emission_enabled = true
     lamp.emission = Color(0.55, 0.32, 0.10)
+    lamp.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     var red_lamp := StandardMaterial3D.new()
     red_lamp.albedo_color = Color(0.72, 0.055, 0.025)
     red_lamp.emission_enabled = true
     red_lamp.emission = Color(0.22, 0.015, 0.008)
+    red_lamp.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     var silver := StandardMaterial3D.new()
     silver.albedo_color = Color(0.48, 0.52, 0.54)
-    silver.metallic = 0.72
-    silver.roughness = 0.34
+    silver.metallic = 0.22
+    silver.roughness = 0.72
+    silver.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 
     # Grade frontal com aletas, faróis protegidos e para-choque.
     _vehicle_part(vehicle, Vector3(0, 0.78, -length * 0.51), Vector3(width * 0.42, 0.38, 0.10), Color(0.16, 0.18, 0.19))
