@@ -78,9 +78,18 @@ var wind_clock := 0.0
 var wind_strength := 0.38
 var weather_label: Label
 var mud_patches: Array[Vector3] = []
+var rain_particles: CPUParticles3D
+var puddle_nodes: Array[MeshInstance3D] = []
+var ground_wetness := 0.0
+var weather_state := 0 # 0 clear, 1 cloudy, 2 rain
+var weather_clock := 0.0
+var weather_duration := 80.0
+var weather_rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
     _build_world()
+    weather_rng.randomize()
+    _build_weather_effects()
     _build_vehicle()
     _build_equipment()
     _build_player()
@@ -1047,7 +1056,9 @@ func _set_action(action: String, pressed: bool) -> void:
 
 func _process(delta: float) -> void:
     _update_climate(delta)
+    _update_weather(delta)
     if on_foot:
+        machine_audio.set_engine_state(machine_mode, 0.0, player.global_position, false)
         _process_player_walk(delta)
         _update_camera(delta)
         return
@@ -1068,7 +1079,7 @@ func _process(delta: float) -> void:
     var applied_drive := drive
     var applied_turn := turn
     if _is_in_mud(active_machine.global_position):
-        applied_drive *= 0.42
+        applied_drive *= lerpf(0.42, 0.22, ground_wetness)
         mission_label.text = "ATOLHEIRO • Rodas perdendo tração, recue devagar"
     var blade_input := blade_axis
     if absf(blade_input) < 0.01:
@@ -1089,7 +1100,16 @@ func _process(delta: float) -> void:
         if active_machine != excavator:
             active_machine.rotate_y(-applied_turn * 1.15 * delta * (1.0 if applied_drive >= 0.0 else -1.0))
         active_machine.translate(Vector3(0, 0, -applied_drive * 7.0 * delta))
-    machine_audio.set_engine_state(machine_mode, applied_drive, active_machine.global_position)
+    var hydraulic_activity := 0.0
+    if active_machine == excavator:
+        hydraulic_activity = maxf(absf(arm_axis), absf(bucket_axis))
+    elif active_machine == loader:
+        hydraulic_activity = maxf(absf(loader_boom_axis), absf(loader_bucket_axis))
+    elif active_machine == backhoe:
+        hydraulic_activity = maxf(absf(backhoe_boom_axis), absf(backhoe_bucket_axis))
+    machine_audio.set_engine_state(machine_mode, applied_drive, active_machine.global_position, true)
+    if hydraulic_activity > 0.05:
+        machine_audio.play_hydraulic()
     _animate_loader_tools(delta)
     _animate_backhoe(delta)
     if active_machine == service_truck and water_spraying and water_level > 0.0:
@@ -1806,3 +1826,76 @@ func _backhoe_dump() -> void:
     if accepted > 0:
         machine_audio.play_load()
     mission_label.text = "RETROESCAVADEIRA descarregou %d unidades • restante %d" % [accepted, backhoe_load]
+
+
+func _build_weather_effects() -> void:
+    rain_particles = CPUParticles3D.new()
+    rain_particles.name = "Rainfall"
+    rain_particles.amount = 520
+    rain_particles.lifetime = 1.15
+    rain_particles.emitting = false
+    rain_particles.local_coords = true
+    rain_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+    rain_particles.emission_box_extents = Vector3(25, 1, 25)
+    rain_particles.direction = Vector3(0.0, -1.0, 0.0)
+    rain_particles.spread = 5.0
+    rain_particles.gravity = Vector3(0.0, -24.0, 0.0)
+    rain_particles.initial_velocity_min = 17.0
+    rain_particles.initial_velocity_max = 23.0
+    rain_particles.scale_amount_min = 0.035
+    rain_particles.scale_amount_max = 0.055
+    var rain_mesh := BoxMesh.new()
+    rain_mesh.size = Vector3(0.025, 0.42, 0.025)
+    rain_particles.mesh = rain_mesh
+    var rain_material := StandardMaterial3D.new()
+    rain_material.albedo_color = Color(0.56, 0.72, 0.86, 0.72)
+    rain_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    rain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    rain_particles.material_override = rain_material
+    add_child(rain_particles)
+    var puddle_positions := [Vector3(29, 0.035, 25), Vector3(-30, 0.035, 17), Vector3(5, 0.035, 31), Vector3(33, 0.035, -18), Vector3(-18, 0.035, -9), Vector3(13, 0.035, -26)]
+    for i in range(puddle_positions.size()):
+        var puddle := MeshInstance3D.new()
+        puddle.name = "RainwaterPuddle"
+        var puddle_mesh := SphereMesh.new()
+        puddle_mesh.radius = 1.0
+        puddle_mesh.height = 0.06
+        puddle.mesh = puddle_mesh
+        puddle.position = puddle_positions[i]
+        puddle.scale = Vector3(0.08, 0.16, 0.08)
+        var puddle_material := StandardMaterial3D.new()
+        puddle_material.albedo_color = Color(0.10, 0.16, 0.19, 0.58)
+        puddle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        puddle_material.roughness = 0.18
+        puddle.material_override = puddle_material
+        add_child(puddle)
+        puddle_nodes.append(puddle)
+
+func _update_weather(delta: float) -> void:
+    weather_clock += delta
+    if weather_clock >= weather_duration:
+        weather_clock = 0.0
+        weather_duration = weather_rng.randf_range(75.0, 135.0)
+        var roll := weather_rng.randf()
+        weather_state = 2 if roll < 0.34 else (1 if roll < 0.67 else 0)
+    var raining := weather_state == 2
+    rain_particles.emitting = raining
+    if active_machine != null:
+        rain_particles.global_position = active_machine.global_position + Vector3(0, 17, 0)
+    elif player != null:
+        rain_particles.global_position = player.global_position + Vector3(0, 17, 0)
+    if raining:
+        ground_wetness = minf(1.0, ground_wetness + delta * 0.018)
+    else:
+        ground_wetness = maxf(0.0, ground_wetness - delta * 0.0018)
+    for i in range(puddle_nodes.size()):
+        var puddle := puddle_nodes[i]
+        var growth := 0.08 + ground_wetness * (0.78 + float(i % 3) * 0.08)
+        puddle.scale = Vector3(growth * (1.0 + float(i % 2) * 0.28), 0.16, growth * (0.72 + float(i % 3) * 0.12))
+        var material := puddle.material_override as StandardMaterial3D
+        material.albedo_color.a = 0.12 + ground_wetness * 0.52
+        material.roughness = 0.55 - ground_wetness * 0.38
+    if raining:
+        world_sun.light_energy *= 0.985
+    var weather_text := "CHUVA" if raining else ("NUBLADO" if weather_state == 1 else "TEMPO ABERTO")
+    weather_label.text += "  |  %s  |  SOLO MOLHADO: %d%%" % [weather_text, int(ground_wetness * 100.0)]
