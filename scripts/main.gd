@@ -872,6 +872,52 @@ func _decorate_heavy_vehicle(vehicle: Node3D, width: float, length: float, cab_h
         _vehicle_part(vehicle, Vector3(side * width * 0.48, 0.95, -length * 0.12), Vector3(0.055, 0.82, 0.055), silver.albedo_color)
         _vehicle_part(vehicle, Vector3(side * width * 0.48, 1.36, -length * 0.12), Vector3(0.055, 0.055, 0.58), silver.albedo_color)
 
+    # Interior visível da cabine: painel, volante e banco do operador.
+    var dashboard := _vehicle_part(vehicle,
+        Vector3(0, cab_height - 0.13, -length * 0.31),
+        Vector3(width * 0.48, 0.20, 0.30), Color(0.12, 0.15, 0.16))
+    dashboard.name = "OperatorDashboard"
+    _vehicle_part(vehicle,
+        Vector3(0, cab_height - 0.34, length * 0.02),
+        Vector3(width * 0.34, 0.16, 0.34), Color(0.16, 0.18, 0.19))
+    _vehicle_part(vehicle,
+        Vector3(0, cab_height + 0.02, length * 0.16),
+        Vector3(width * 0.30, 0.12, 0.16), Color(0.13, 0.15, 0.16))
+    _vehicle_part(vehicle,
+        Vector3(0, cab_height + 0.34, length * 0.20),
+        Vector3(width * 0.30, 0.62, 0.14), Color(0.20, 0.23, 0.24))
+    var steering_column := MeshInstance3D.new()
+    var column_mesh := CylinderMesh.new()
+    column_mesh.top_radius = 0.045
+    column_mesh.bottom_radius = 0.065
+    column_mesh.height = 0.38
+    steering_column.mesh = column_mesh
+    steering_column.position = Vector3(0, cab_height + 0.02, -length * 0.13)
+    steering_column.rotation_degrees.x = -24.0
+    steering_column.material_override = silver
+    vehicle.add_child(steering_column)
+    var steering_wheel := MeshInstance3D.new()
+    var steering_mesh := TorusMesh.new()
+    steering_mesh.inner_radius = 0.16
+    steering_mesh.outer_radius = 0.205
+    steering_wheel.mesh = steering_mesh
+    steering_wheel.position = Vector3(0, cab_height + 0.20, -length * 0.16)
+    steering_wheel.rotation_degrees.x = 90.0
+    steering_wheel.material_override = dark_metal
+    vehicle.add_child(steering_wheel)
+    for gauge_index in range(3):
+        var gauge := MeshInstance3D.new()
+        var gauge_mesh := CylinderMesh.new()
+        gauge_mesh.top_radius = 0.045
+        gauge_mesh.bottom_radius = 0.045
+        gauge_mesh.height = 0.025
+        gauge.mesh = gauge_mesh
+        gauge.position = Vector3((float(gauge_index) - 1.0) * 0.18,
+            cab_height - 0.13, -length * 0.145)
+        gauge.rotation_degrees.x = 90.0
+        gauge.material_override = lamp
+        vehicle.add_child(gauge)
+
     # Vidros laterais e para-brisa com moldura escura.
     for side in [-1.0, 1.0]:
         var side_window := MeshInstance3D.new()
