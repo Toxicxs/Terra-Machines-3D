@@ -31,6 +31,8 @@ var scoop_dust_emitter: CPUParticles3D
 var dozer_blade_pivot: Node3D
 var blade_axis := 0.0
 var blade_scrape_emitter: CPUParticles3D
+var blade_scrape_marks: Array[MeshInstance3D] = []
+var blade_scrape_timer := 0.0
 
 func _ready() -> void:
     _build_world()
@@ -644,6 +646,33 @@ func _animate_dozer_blade(input_axis: float, drive: float, delta: float) -> void
     dozer_blade_pivot.rotation.x = move_toward(dozer_blade_pivot.rotation.x, target_angle, delta * 1.15)
     var blade_is_lowered := dozer_blade_pivot.rotation.x > 0.16
     blade_scrape_emitter.emitting = blade_is_lowered and absf(drive) > 0.16
+    if blade_is_lowered and absf(drive) > 0.18:
+        blade_scrape_timer += delta
+        if blade_scrape_timer >= 0.42:
+            blade_scrape_timer = 0.0
+            _leave_blade_scrape()
+    else:
+        blade_scrape_timer = 0.0
+
+func _leave_blade_scrape() -> void:
+    var scrape := MeshInstance3D.new()
+    scrape.name = "FreshBladeScrape"
+    var scrape_mesh := BoxMesh.new()
+    scrape_mesh.size = Vector3(2.25, 0.025, 0.82)
+    scrape.mesh = scrape_mesh
+    var forward := -machine.global_transform.basis.z
+    var blade_world := dozer_blade_pivot.global_position + forward * 0.42
+    scrape.global_position = Vector3(blade_world.x, 0.025, blade_world.z)
+    scrape.global_rotation.y = machine.global_rotation.y
+    var scrape_material := StandardMaterial3D.new()
+    scrape_material.albedo_color = Color(0.29, 0.205, 0.125, 0.92)
+    scrape_material.roughness = 1.0
+    scrape.material_override = scrape_material
+    add_child(scrape)
+    blade_scrape_marks.append(scrape)
+    while blade_scrape_marks.size() > 48:
+        var oldest := blade_scrape_marks.pop_front()
+        oldest.queue_free()
 
 func _animate_dozer_tracks(drive: float, delta: float) -> void:
     var rotation_amount := -drive * 5.0 * delta
