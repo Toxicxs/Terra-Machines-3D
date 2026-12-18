@@ -13,6 +13,7 @@ var front_wheels: Array[MeshInstance3D] = []
 var dump_bed_pivot: Node3D
 var dump_tween: Tween
 var dump_dust: CPUParticles3D
+var cargo_clumps: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     _build_dump_bed()
@@ -28,6 +29,7 @@ func _ready() -> void:
     cargo_visual.material_override = cargo_mat
     cargo_visual.visible = false
     cargo_visual.scale = Vector3(1.0, 0.01, 1.0)
+    _build_cargo_clumps()
     _part(Vector3(0,0.75,0), Vector3(2.5,0.8,4.2), Color(0.16,0.32,0.48))
     _part(Vector3(0,1.45,0.65), Vector3(2.35,0.9,2.5), Color(0.18,0.38,0.56))
     _part(Vector3(0,1.25,-1.25), Vector3(2.45,0.5,1.3), Color(0.55,0.34,0.16))
@@ -89,7 +91,13 @@ func unload_cargo() -> int:
     dump_tween.tween_property(dump_bed_pivot, "rotation:x", deg_to_rad(34.0), 0.65)
     dump_tween.parallel().tween_property(cargo_visual, "scale", Vector3(1.0, 0.01, 1.0), 0.85).set_delay(0.25)
     dump_tween.tween_property(dump_bed_pivot, "rotation:x", 0.0, 0.7)
-    dump_tween.tween_callback(func(): cargo_visual.visible = false)
+    for clump in cargo_clumps:
+        dump_tween.parallel().tween_property(clump, "scale", Vector3.ZERO, 0.65).set_delay(0.2)
+    dump_tween.tween_callback(func():
+        cargo_visual.visible = false
+        for clump in cargo_clumps:
+            clump.visible = false
+    )
     if dump_dust != null:
         dump_dust.restart()
         dump_dust.emitting = true
@@ -110,7 +118,52 @@ func receive_material(amount: int) -> int:
     cargo_tween.set_ease(Tween.EASE_OUT)
     cargo_tween.tween_property(cargo_visual, "scale", target_scale, 0.32)
     cargo_tween.tween_property(cargo_visual, "position", target_position, 0.32)
+    var visible_clumps := int(ceil(fill_ratio * float(cargo_clumps.size())))
+    var cargo_top := target_position.y + 0.125 * target_scale.y
+    for i in range(cargo_clumps.size()):
+        var clump := cargo_clumps[i]
+        var should_show := i < visible_clumps
+        clump.visible = should_show
+        if should_show:
+            var target_clump_scale: Vector3 = clump.get_meta("full_scale")
+            var target_clump_position: Vector3 = clump.get_meta("bed_position")
+            target_clump_position.y = cargo_top + 0.045 + float(i % 3) * 0.025
+            clump.position = target_clump_position
+            clump.scale = Vector3.ZERO
+            cargo_tween.tween_property(clump, "scale", target_clump_scale, 0.28)
     return accepted
+
+
+func _build_cargo_clumps() -> void:
+    var clump_material := StandardMaterial3D.new()
+    clump_material.albedo_color = Color(0.38, 0.25, 0.14)
+    clump_material.roughness = 1.0
+    var positions: Array[Vector2] = [
+        Vector2(-0.68, -0.72), Vector2(-0.2, -0.78), Vector2(0.35, -0.68),
+        Vector2(0.7, -0.35), Vector2(-0.72, -0.2), Vector2(-0.28, -0.22),
+        Vector2(0.22, -0.18), Vector2(0.62, 0.12), Vector2(-0.62, 0.3),
+        Vector2(-0.18, 0.28), Vector2(0.28, 0.42), Vector2(0.68, 0.62),
+        Vector2(-0.48, 0.72), Vector2(0.0, 0.72), Vector2(0.42, -0.45),
+        Vector2(-0.02, -0.48), Vector2(0.48, 0.02), Vector2(-0.42, 0.02)
+    ]
+    for i in range(positions.size()):
+        var clump := MeshInstance3D.new()
+        var sphere := SphereMesh.new()
+        sphere.radius = 0.18
+        sphere.height = 0.27
+        clump.mesh = sphere
+        clump.material_override = clump_material
+        var sx := 0.65 + float((i * 7) % 5) * 0.1
+        var sy := 0.45 + float((i * 3) % 4) * 0.09
+        var sz := 0.7 + float((i * 11) % 4) * 0.1
+        var full_scale := Vector3(sx, sy, sz)
+        clump.set_meta("full_scale", full_scale)
+        clump.set_meta("bed_position", Vector3(positions[i].x, 0.9, positions[i].y))
+        clump.position = Vector3(positions[i].x, 0.9, positions[i].y)
+        clump.scale = Vector3.ZERO
+        clump.visible = false
+        dump_bed_pivot.add_child(clump)
+        cargo_clumps.append(clump)
 
 func _build_dump_bed() -> void:
     dump_bed_pivot = Node3D.new()
