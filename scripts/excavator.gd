@@ -170,11 +170,6 @@ func _build_surface_finish() -> void:
         for z_pos in [-1.08, -0.36]:
             var hatch_bolt := _make_cylinder(self, 0.032, 0.025, Color(0.68,0.7,0.71))
             hatch_bolt.position = Vector3(x_pos, 1.45, z_pos)
-    # Reforço de acabamento nas extremidades da caçamba, com metal gasto.
-    for side in [-1.0, 1.0]:
-        var cutting_edge := _box(bucket_pivot if bucket_pivot != null else self, Vector3(side * 0.43, -0.57, 0.83), Vector3(0.045,0.07,0.34), Color(0.48,0.49,0.48))
-        cutting_edge.material_override = worn_metal
-
 func _build_access_details() -> void:
     # Degraus metálicos com superfície antiderrapante junto ao lado de acesso.
     var step_material := Color(0.16,0.18,0.2)
@@ -383,6 +378,10 @@ func _build_arm() -> void:
     arm_pivot.add_child(bucket_pivot)
     _box(bucket_pivot, Vector3(0,-0.28,0.35), Vector3(0.95,0.45,0.85), Color(0.28,0.3,0.31))
     _box(bucket_pivot, Vector3(0,-0.55,0.72), Vector3(0.95,0.16,0.35), Color(0.2,0.22,0.23))
+    # Lâmina de desgaste metálica na borda de corte da caçamba.
+    var cutting_edge := _box(bucket_pivot, Vector3(0,-0.59,0.86), Vector3(0.98,0.07,0.12), Color(0.48,0.49,0.48))
+    cutting_edge.material_override.metallic = 0.78
+    cutting_edge.material_override.roughness = 0.54
     for side in [-1.0, 1.0]:
         _box(bucket_pivot, Vector3(side * 0.49, -0.22, 0.28), Vector3(0.12, 0.55, 0.72), Color(0.24,0.26,0.27))
     for tooth_index in range(5):
