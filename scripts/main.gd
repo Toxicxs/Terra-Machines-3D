@@ -86,6 +86,7 @@ var weather_clock := 0.0
 var weather_duration := 80.0
 var weather_rng := RandomNumberGenerator.new()
 var ground_soil_material: StandardMaterial3D
+var exhaust_emitters: Array[CPUParticles3D] = []
 
 func _ready() -> void:
     _build_world()
@@ -93,6 +94,7 @@ func _ready() -> void:
     _build_weather_effects()
     _build_vehicle()
     _build_equipment()
+    _build_exhaust_effects()
     _build_player()
     _build_machine_effects()
     machine_audio = AudioScript.new()
@@ -425,6 +427,76 @@ func _make_box(label: String, pos: Vector3, size: Vector3, tint: Color) -> MeshI
     mesh_instance.name = label
     add_child(mesh_instance)
     return mesh_instance
+
+
+func _build_exhaust_effects() -> void:
+    # Saídas de escapamento e fumaça volumétrica leve, otimizada para dispositivos móveis.
+    var outlets := [
+        [machine, Vector3(0.72, 1.30, 1.72)],
+        [excavator, Vector3(-0.72, 1.85, 1.12)],
+        [truck, Vector3(-0.82, 1.65, 1.38)],
+        [loader, Vector3(0.72, 1.42, 1.22)],
+        [service_truck, Vector3(-0.72, 1.48, 1.62)],
+        [grader, Vector3(0.72, 1.52, 1.02)],
+        [roller, Vector3(-0.62, 1.42, 0.98)],
+        [articulated_truck, Vector3(-0.78, 1.68, 1.72)],
+        [backhoe, Vector3(0.72, 1.48, 1.32)]
+    ]
+    for outlet in outlets:
+        var vehicle_node: Node3D = outlet[0]
+        var local_position: Vector3 = outlet[1]
+        if vehicle_node == null:
+            continue
+        var exhaust_pipe := MeshInstance3D.new()
+        exhaust_pipe.name = "ExhaustPipe"
+        var pipe_mesh := CylinderMesh.new()
+        pipe_mesh.top_radius = 0.075
+        pipe_mesh.bottom_radius = 0.095
+        pipe_mesh.height = 0.48
+        exhaust_pipe.mesh = pipe_mesh
+        exhaust_pipe.position = local_position + Vector3(0, 0.12, 0)
+        var pipe_material := StandardMaterial3D.new()
+        pipe_material.albedo_color = Color(0.095, 0.105, 0.11)
+        pipe_material.metallic = 0.68
+        pipe_material.roughness = 0.48
+        exhaust_pipe.material_override = pipe_material
+        vehicle_node.add_child(exhaust_pipe)
+        var smoke := CPUParticles3D.new()
+        smoke.name = "DieselExhaustSmoke"
+        smoke.amount = 18
+        smoke.lifetime = 1.45
+        smoke.emitting = false
+        smoke.local_coords = true
+        smoke.position = local_position + Vector3(0, 0.38, 0)
+        smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+        smoke.emission_sphere_radius = 0.055
+        smoke.direction = Vector3(0.10, 1.0, 0.10)
+        smoke.spread = 22.0
+        smoke.gravity = Vector3(0.0, 0.48, 0.0)
+        smoke.initial_velocity_min = 0.55
+        smoke.initial_velocity_max = 1.25
+        smoke.angular_velocity_min = -24.0
+        smoke.angular_velocity_max = 24.0
+        smoke.scale_amount_min = 0.10
+        smoke.scale_amount_max = 0.22
+        smoke.color = Color(0.32, 0.34, 0.35, 0.34)
+        var smoke_mesh := SphereMesh.new()
+        smoke_mesh.radius = 0.18
+        smoke_mesh.height = 0.36
+        smoke.mesh = smoke_mesh
+        var smoke_material := StandardMaterial3D.new()
+        smoke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+        smoke_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        smoke_material.albedo_color = Color(0.42, 0.44, 0.46, 0.30)
+        smoke_material.roughness = 1.0
+        smoke.material_override = smoke_material
+        vehicle_node.add_child(smoke)
+        exhaust_emitters.append(smoke)
+
+func _update_exhaust_effects(engine_running: bool, throttle_amount: float) -> void:
+    for emitter in exhaust_emitters:
+        emitter.emitting = engine_running
+        emitter.amount_ratio = clampf(0.48 + absf(throttle_amount) * 0.52, 0.0, 1.0) if engine_running else 0.0
 
 func _build_vehicle() -> void:
     machine = VehicleScript.new()
@@ -1060,6 +1132,7 @@ func _process(delta: float) -> void:
     _update_climate(delta)
     _update_weather(delta)
     if on_foot:
+        _update_exhaust_effects(false, 0.0)
         machine_audio.set_engine_state(machine_mode, 0.0, player.global_position, false)
         _process_player_walk(delta)
         _update_camera(delta)
@@ -1110,6 +1183,7 @@ func _process(delta: float) -> void:
     elif active_machine == backhoe:
         hydraulic_activity = maxf(absf(backhoe_boom_axis), absf(backhoe_bucket_axis))
     machine_audio.set_engine_state(machine_mode, applied_drive, active_machine.global_position, true)
+    _update_exhaust_effects(true, applied_drive)
     if hydraulic_activity > 0.05:
         machine_audio.play_hydraulic()
     _animate_loader_tools(delta)
