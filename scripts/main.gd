@@ -226,7 +226,18 @@ func _build_world() -> void:
     collision.position.y = -0.15
     floor_body.add_child(collision)
     add_child(floor_body)
-    _make_box("Workshop", Vector3(0, 2.5, -24), Vector3(24, 5, 12), Color(0.22,0.25,0.28))
+    _make_box("Workshop", Vector3(0, 2.5, -24), Vector3(24, 5, 12), Color(0.27,0.34,0.39))
+    # Fachada da oficina: portas, janelas e faixas dão escala e quebram o bloco simples.
+    _make_box("WorkshopRollupDoor", Vector3(0, 1.62, -30.10), Vector3(8.4, 3.15, 0.14), Color(0.12, 0.19, 0.23))
+    _make_box("WorkshopDoorHeader", Vector3(0, 3.28, -30.20), Vector3(9.0, 0.18, 0.20), Color(0.94, 0.62, 0.12))
+    _make_box("WorkshopDoorLeftFrame", Vector3(-4.42, 1.62, -30.20), Vector3(0.18, 3.45, 0.20), Color(0.76, 0.82, 0.82))
+    _make_box("WorkshopDoorRightFrame", Vector3(4.42, 1.62, -30.20), Vector3(0.18, 3.45, 0.20), Color(0.76, 0.82, 0.82))
+    for stripe in range(7):
+        _make_box("WorkshopDoorRib", Vector3(0, 0.35 + float(stripe) * 0.40, -30.20), Vector3(8.15, 0.035, 0.025), Color(0.25, 0.34, 0.39))
+    for side in [-1.0, 1.0]:
+        _make_box("WorkshopWindow", Vector3(side * 8.0, 3.05, -30.10), Vector3(4.0, 1.35, 0.12), Color(0.12, 0.35, 0.46))
+        _make_box("WorkshopWindowSill", Vector3(side * 8.0, 2.34, -30.18), Vector3(4.2, 0.12, 0.18), Color(0.82, 0.86, 0.82))
+    _make_box("WorkshopRoofTrim", Vector3(0, 5.08, -24), Vector3(24.5, 0.18, 12.5), Color(0.91, 0.59, 0.12))
     _make_box("FuelTank", Vector3(-17, 1.8, -8), Vector3(4, 3.6, 4), Color(0.85,0.55,0.12))
     material_pile = _make_box("MaterialPile", Vector3(16, 1.2, 14), Vector3(12, 2.4, 9), Color(0.48,0.36,0.23))
     _make_box("DeliveryPad", Vector3(-14, 0.03, -17), Vector3(12, 0.08, 10), Color(0.72, 0.58, 0.2))
@@ -337,7 +348,8 @@ func _build_industrial_props() -> void:
         var barrel_mat := StandardMaterial3D.new()
         barrel_mat.albedo_color = Color(0.68, 0.30 + float(i % 2) * 0.08, 0.08)
         barrel_mat.metallic = 0.22
-        barrel_mat.roughness = 0.72
+        barrel_mat.roughness = 0.82
+        barrel_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
         barrel.material_override = barrel_mat
         add_child(barrel)
         _make_box("BarrelBand", Vector3(x, 0.38, -29.0), Vector3(0.86, 0.10, 0.86), Color(0.20, 0.22, 0.23))
@@ -352,7 +364,8 @@ func _build_industrial_props() -> void:
         cone.position = Vector3(cone_x, 0.43, -20.0)
         var cone_mat := StandardMaterial3D.new()
         cone_mat.albedo_color = Color(0.95, 0.32, 0.06)
-        cone_mat.roughness = 0.85
+        cone_mat.roughness = 0.9
+        cone_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
         cone.material_override = cone_mat
         add_child(cone)
 
@@ -376,6 +389,7 @@ func _build_ground_surface_details() -> void:
         var patch_mat := StandardMaterial3D.new()
         patch_mat.albedo_color = Color(0.25 + float(i % 4) * 0.018, 0.185 + float(i % 3) * 0.018, 0.12)
         patch_mat.roughness = 1.0
+        patch_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
         patch.material_override = patch_mat
         add_child(patch)
 
@@ -396,6 +410,7 @@ func _build_ground_surface_details() -> void:
         var rock_mat := StandardMaterial3D.new()
         rock_mat.albedo_color = Color(0.31 + float(i % 4) * 0.035, 0.29 + float(i % 3) * 0.025, 0.24)
         rock_mat.roughness = 1.0
+        rock_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
         rock.material_override = rock_mat
         add_child(rock)
 
@@ -432,8 +447,8 @@ func _build_compacted_routes() -> void:
         [Vector3(0, 0, 4), Vector3(-10, 0, -8), 4.5]
     ]
     for segment in route_segments:
-        _make_compacted_strip(segment[0], segment[1], segment[2], Color(0.30, 0.225, 0.15))
-        _make_compacted_strip(segment[0], segment[1], segment[2] * 0.68, Color(0.33, 0.25, 0.17))
+        # Uma única faixa por trecho evita faces coplanares e cintilação (z-fighting).
+        _make_compacted_strip(segment[0], segment[1], segment[2], Color(0.34, 0.25, 0.17))
     for i in range(26):
         var pebble := MeshInstance3D.new()
         var pebble_mesh := SphereMesh.new()
