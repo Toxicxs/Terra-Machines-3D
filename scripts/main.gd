@@ -578,7 +578,7 @@ func _process(delta: float) -> void:
     excavator.boom_input = arm_axis if active_machine == excavator else 0.0
     excavator.bucket_input = bucket_axis if active_machine == excavator else 0.0
     _update_camera(delta)
-    if absf(drive) > 0.12:
+    if absf(applied_drive) > 0.12:
         track_timer += delta
         if track_timer >= 0.18:
             track_timer = 0.0
