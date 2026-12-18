@@ -372,6 +372,41 @@ func _build_site_signage() -> void:
     _make_box("SiteSignPost", Vector3(24, 1.2, -27), Vector3(0.16, 2.4, 0.16), Color(0.24, 0.26, 0.27))
     _make_box("SiteSignBoard", Vector3(24, 2.15, -27), Vector3(3.2, 0.9, 0.18), Color(0.16, 0.29, 0.34))
 
+    # Balizadores de borda para destacar os limites das rotas do canteiro.
+    for marker_index in range(8):
+        var marker_x := -31.0 + float(marker_index) * 8.8
+        var post := MeshInstance3D.new()
+        var post_mesh := CylinderMesh.new()
+        post_mesh.top_radius = 0.075
+        post_mesh.bottom_radius = 0.11
+        post_mesh.height = 0.82
+        post.mesh = post_mesh
+        post.position = Vector3(marker_x, 0.41, 31.0)
+        var post_mat := StandardMaterial3D.new()
+        post_mat.albedo_color = Color(0.92, 0.62, 0.12)
+        post_mat.roughness = 0.82
+        post_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        post.material_override = post_mat
+        add_child(post)
+        _make_box("RouteMarkerReflectiveBand",
+            Vector3(marker_x, 0.56, 30.91), Vector3(0.17, 0.13, 0.035),
+            Color(0.96, 0.91, 0.72))
+        _make_box("RouteMarkerFoot",
+            Vector3(marker_x, 0.07, 31.0), Vector3(0.42, 0.14, 0.42),
+            Color(0.22, 0.24, 0.24))
+
+    # Barreira baixa listrada para separar a área de serviço da circulação.
+    _make_box("SafetyBarrierBase", Vector3(29.0, 0.18, -20.0),
+        Vector3(5.8, 0.36, 0.62), Color(0.18, 0.20, 0.20))
+    _make_box("SafetyBarrierRail", Vector3(29.0, 0.78, -20.0),
+        Vector3(5.8, 0.82, 0.42), Color(0.88, 0.57, 0.10))
+    for stripe_index in range(7):
+        var stripe_x := 26.55 + float(stripe_index) * 0.82
+        var stripe := _make_box("SafetyBarrierReflectiveStripe",
+            Vector3(stripe_x, 0.78, -19.77), Vector3(0.30, 0.76, 0.045),
+            Color(0.94, 0.91, 0.76))
+        stripe.rotation_degrees.z = -22.0
+
 func _build_industrial_props() -> void:
     for i in range(4):
         var x := -11.0 + float(i) * 2.0
