@@ -17,6 +17,8 @@ var bucket_axis := 0.0
 var active_machine: Node3D
 var follow_camera: Camera3D
 var machine_mode := 0
+var track_timer := 0.0
+var track_marks: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     _build_world()
@@ -237,6 +239,13 @@ func _process(delta: float) -> void:
     excavator.boom_input = arm_axis if active_machine == excavator else 0.0
     excavator.bucket_input = bucket_axis if active_machine == excavator else 0.0
     _update_camera(delta)
+    if absf(drive) > 0.12:
+        track_timer += delta
+        if track_timer >= 0.18:
+            track_timer = 0.0
+            _leave_tracks()
+    else:
+        track_timer = 0.0
     var active_name := ["TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO"][machine_mode]
     status_label.text = "%s | Escavadeira: %d/%d | Caminhão: %d/%d" % [active_name, excavator.material_units, excavator.max_material, truck.load_units, truck.capacity]
     if delivered > 0:
@@ -245,6 +254,29 @@ func _process(delta: float) -> void:
         mission_label.text = "CARGA NA CAÇAMBA: %d/%d • Leve ao caminhão" % [excavator.material_units, excavator.max_material]
     else:
         mission_label.text = "MISSÃO 01 • Recolha material e abasteça o caminhão"
+
+func _leave_tracks() -> void:
+    if active_machine == null:
+        return
+    var is_truck := active_machine == truck
+    var spacing := 1.18 if is_truck else 1.55
+    var length := 0.95 if is_truck else 1.35
+    for side in [-1.0, 1.0]:
+        var mark := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = Vector3(0.24 if is_truck else 0.48, 0.025, length)
+        mark.mesh = mesh
+        mark.global_position = active_machine.global_position + active_machine.global_transform.basis.x * side * spacing + Vector3(0, 0.015, 0) + active_machine.global_transform.basis.z * 1.0
+        mark.global_rotation.y = active_machine.global_rotation.y
+        var material := StandardMaterial3D.new()
+        material.albedo_color = Color(0.16, 0.12, 0.085, 0.82)
+        material.roughness = 1.0
+        mark.material_override = material
+        add_child(mark)
+        track_marks.append(mark)
+    while track_marks.size() > 160:
+        var oldest := track_marks.pop_front()
+        oldest.queue_free()
 
 func _select_machine(index: int) -> void:
     machine_mode = clampi(index, 0, 2)
