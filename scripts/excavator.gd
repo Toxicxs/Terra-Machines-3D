@@ -18,6 +18,8 @@ var boom_piston_bodies: Array[MeshInstance3D] = []
 var boom_piston_rods: Array[MeshInstance3D] = []
 var bucket_piston_bodies: Array[MeshInstance3D] = []
 var bucket_piston_rods: Array[MeshInstance3D] = []
+var boom_hose_segments: Array[MeshInstance3D] = []
+var bucket_hose_segments: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     _build_body()
@@ -75,6 +77,9 @@ func _build_arm() -> void:
     arm_pivot.position = Vector3(0,0.75,2.05)
     boom_pivot.add_child(arm_pivot)
     for side in [-1.0, 1.0]:
+        var hose_mat := Color(0.075, 0.085, 0.09)
+        for segment_index in range(6):
+            boom_hose_segments.append(_make_cylinder(boom_pivot, 0.026, 1.0, hose_mat))
         var piston_body := _make_cylinder(boom_pivot, 0.105, 1.0, Color(0.22, 0.24, 0.26))
         var piston_rod := _make_cylinder(boom_pivot, 0.052, 1.0, Color(0.72, 0.75, 0.77))
         piston_body.position.x = side * 0.3
@@ -102,6 +107,8 @@ func _build_arm() -> void:
         tooth.material_override = tooth_material
         bucket_pivot.add_child(tooth)
     for side in [-1.0, 1.0]:
+        for segment_index in range(4):
+            bucket_hose_segments.append(_make_cylinder(arm_pivot, 0.022, 1.0, Color(0.07, 0.08, 0.085)))
         var piston_body := _make_cylinder(arm_pivot, 0.075, 1.0, Color(0.2, 0.22, 0.24))
         var piston_rod := _make_cylinder(arm_pivot, 0.038, 1.0, Color(0.78, 0.8, 0.82))
         piston_body.position.x = side * 0.32
@@ -144,6 +151,15 @@ func _align_piston(piston: MeshInstance3D, start: Vector3, finish: Vector3) -> v
     piston.scale.y = maxf(axis.length(), 0.05)
     piston.quaternion = Quaternion(Vector3.UP, axis.normalized())
 
+func _update_hose(segments: Array[MeshInstance3D], offset: int, count: int, start: Vector3, finish: Vector3, arch_height: float) -> void:
+    var control := (start + finish) * 0.5 + Vector3.UP * arch_height
+    for i in range(count):
+        var t0 := float(i) / float(count)
+        var t1 := float(i + 1) / float(count)
+        var point0 := start.lerp(control, t0).lerp(control.lerp(finish, t0), t0)
+        var point1 := start.lerp(control, t1).lerp(control.lerp(finish, t1), t1)
+        _align_piston(segments[offset + i], point0, point1)
+
 func animate_drive(throttle_input: float, delta: float) -> void:
     var rotation_amount := -throttle_input * 5.0 * delta
     for roller in track_rollers:
@@ -160,6 +176,14 @@ func _process(delta: float) -> void:
         var midpoint := base_point.lerp(arm_point, 0.58)
         _align_piston(boom_piston_bodies[i], base_point, midpoint)
         _align_piston(boom_piston_rods[i], midpoint, arm_point)
+    for i in range(2):
+        var side := -1.0 if i == 0 else 1.0
+        var boom_hose_start := Vector3(side * 0.38, 0.25, 0.35)
+        var boom_hose_end := arm_pivot.position + arm_pivot.transform.basis * Vector3(side * 0.38, 0.25, 0.55)
+        _update_hose(boom_hose_segments, i * 6, 6, boom_hose_start, boom_hose_end, 0.2)
+        var bucket_hose_start := Vector3(side * 0.32, 0.32, 1.0)
+        var bucket_hose_end := bucket_pivot.position + bucket_pivot.transform.basis * Vector3(side * 0.32, 0.15, 0.2)
+        _update_hose(bucket_hose_segments, i * 4, 4, bucket_hose_start, bucket_hose_end, 0.12)
     for i in range(bucket_piston_bodies.size()):
         var side := -1.0 if i == 0 else 1.0
         var bucket_base := Vector3(side * 0.32, 0.38, 1.15)
