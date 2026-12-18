@@ -37,7 +37,6 @@ public static class PrototypeProjectSetup
         PlayerSettings.productName = "Terra Machines — Unity Test";
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.terramachines.unitytest");
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-        PlayerSettings.stripEngineCode = true;
 
         Debug.Log("Terra Machines Unity prototype configured. Open the Comparison scene and press Play.");
     }
