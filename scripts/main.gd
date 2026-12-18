@@ -1363,15 +1363,15 @@ func _build_settings_panel(root: Control) -> void:
     root.add_child(settings_overlay)
 
     settings_panel = PanelContainer.new()
-    settings_panel.anchor_left = 0.5
-    settings_panel.anchor_top = 0.5
-    settings_panel.anchor_right = 0.5
-    settings_panel.anchor_bottom = 0.5
-    settings_panel.offset_left = -190
-    settings_panel.offset_top = -190
-    settings_panel.offset_right = 190
-    settings_panel.offset_bottom = 190
-    settings_panel.custom_minimum_size = Vector2(380, 380)
+    settings_panel.anchor_left = 0.04
+    settings_panel.anchor_top = 0.08
+    settings_panel.anchor_right = 0.96
+    settings_panel.anchor_bottom = 0.92
+    settings_panel.offset_left = 0
+    settings_panel.offset_top = 0
+    settings_panel.offset_right = 0
+    settings_panel.offset_bottom = 0
+    settings_panel.custom_minimum_size = Vector2(0, 0)
     settings_panel.add_theme_stylebox_override("panel", _hud_panel_style())
     settings_panel.process_mode = Node.PROCESS_MODE_ALWAYS
     settings_panel.visible = false
