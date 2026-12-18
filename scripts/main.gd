@@ -162,6 +162,15 @@ func _ready() -> void:
     active_machine = null
     _build_camera()
     _build_hud()
+    _audit_null_meshes(self)
+
+func _audit_null_meshes(node: Node) -> void:
+    if node is MeshInstance3D and node.mesh == null:
+        push_error("MESH AUDIT: MeshInstance3D sem malha em: " + str(node.get_path()))
+    elif node is CPUParticles3D and node.mesh == null:
+        push_error("MESH AUDIT: CPUParticles3D sem malha em: " + str(node.get_path()))
+    for child in node.get_children():
+        _audit_null_meshes(child)
 
 func _build_world() -> void:
     var env := WorldEnvironment.new()
