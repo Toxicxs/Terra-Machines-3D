@@ -1,0 +1,72 @@
+extends Node3D
+class_name ExcavatorRig
+
+var boom_pivot: Node3D
+var arm_pivot: Node3D
+var bucket_pivot: Node3D
+var boom_input := 0.0
+var bucket_input := 0.0
+var material_units := 0
+var max_material := 5
+var bucket_angle := 0.0
+
+func _ready() -> void:
+    _build_body()
+    _build_arm()
+
+func _box(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
+    var part := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    part.mesh = mesh
+    part.position = pos
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = tint
+    mat.metallic = 0.12
+    mat.roughness = 0.78
+    part.material_override = mat
+    parent.add_child(part)
+    return part
+
+func _build_body() -> void:
+    _box(self, Vector3(0, 0.65, 0), Vector3(2.8, 0.8, 3.5), Color(0.13,0.14,0.15))
+    _box(self, Vector3(0, 1.25, 0.1), Vector3(2.1, 0.8, 2.0), Color(0.9,0.58,0.12))
+    _box(self, Vector3(0.35, 1.85, -0.25), Vector3(1.15, 1.0, 1.15), Color(0.18,0.29,0.34))
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color(0.25,0.55,0.68,0.65)
+    glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    var window := _box(self, Vector3(0.35, 1.9, -0.84), Vector3(0.85,0.65,0.05), Color(0.25,0.55,0.68))
+    window.material_override = glass
+
+func _build_arm() -> void:
+    boom_pivot = Node3D.new()
+    boom_pivot.position = Vector3(0, 1.7, 0.85)
+    add_child(boom_pivot)
+    _box(boom_pivot, Vector3(0,0.55,1.0), Vector3(0.65,0.7,2.3), Color(0.92,0.61,0.13))
+    arm_pivot = Node3D.new()
+    arm_pivot.position = Vector3(0,0.75,2.05)
+    boom_pivot.add_child(arm_pivot)
+    _box(arm_pivot, Vector3(0,0.05,0.9), Vector3(0.48,0.5,1.9), Color(0.83,0.52,0.1))
+    bucket_pivot = Node3D.new()
+    bucket_pivot.position = Vector3(0,0.0,1.8)
+    arm_pivot.add_child(bucket_pivot)
+    _box(bucket_pivot, Vector3(0,-0.28,0.35), Vector3(0.95,0.45,0.85), Color(0.28,0.3,0.31))
+    _box(bucket_pivot, Vector3(0,-0.55,0.72), Vector3(0.95,0.16,0.35), Color(0.2,0.22,0.23))
+
+func _process(delta: float) -> void:
+    boom_pivot.rotation.x = clampf(boom_pivot.rotation.x + boom_input * delta * 0.65, -0.65, 0.55)
+    bucket_pivot.rotation.x = clampf(bucket_pivot.rotation.x + bucket_input * delta * 1.0, -0.9, 0.9)
+    bucket_angle = bucket_pivot.rotation.x
+
+func scoop() -> bool:
+    if material_units >= max_material:
+        return false
+    if boom_pivot.rotation.x < -0.12 and bucket_angle > 0.25:
+        material_units += 1
+        return true
+    return false
+
+func unload() -> int:
+    var amount := material_units
+    material_units = 0
+    return amount
