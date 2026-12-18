@@ -56,6 +56,7 @@ class VirtualJoystick extends Control:
 
 
 const VehicleScript = preload("res://scripts/vehicle.gd")
+const WorldUpgradeScript = preload("res://scripts/world_upgrade.gd")
 const ExcavatorScript = preload("res://scripts/excavator.gd")
 const TruckScript = preload("res://scripts/dump_truck.gd")
 const AudioScript = preload("res://scripts/machine_audio.gd")
@@ -149,6 +150,9 @@ var exhaust_emitters: Array[CPUParticles3D] = []
 
 func _ready() -> void:
     _build_world()
+    var world_upgrade := WorldUpgradeScript.new()
+    world_upgrade.name = "WorldUpgrade"
+    add_child(world_upgrade)
     weather_rng.randomize()
     _build_weather_effects()
     _build_vehicle()
