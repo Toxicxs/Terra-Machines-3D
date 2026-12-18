@@ -743,17 +743,17 @@ func _scoop_material() -> void:
         scoop_dust_emitter.restart()
         scoop_dust_emitter.emitting = true
         _add_excavation_footprint()
-        _add_pile_surface_scar()
         var remaining_ratio := float(pile_remaining) / 20.0
         material_pile.scale.y = maxf(remaining_ratio, 0.04)
         material_pile.position.y = 1.2 * material_pile.scale.y
         material_pile.visible = pile_remaining > 0
+        _add_pile_surface_scar()
         mission_label.text = "MATERIAL RECOLHIDO • Pilha restante: %d/20" % pile_remaining
     else:
         mission_label.text = "Abaixe a lança e feche a caçamba para recolher"
 
 func _add_pile_surface_scar() -> void:
-    if material_pile == null:
+    if material_pile == null or not material_pile.visible:
         return
     # Marca rasa no topo visível, acompanhando a redução da pilha.
     var pile_top := material_pile.global_position.y + 1.2 * material_pile.scale.y
@@ -775,6 +775,8 @@ func _add_pile_surface_scar() -> void:
     scar.material_override = scar_material
     add_child(scar)
     pile_scoop_marks.append(scar)
+    for existing_mark in pile_scoop_marks:
+        existing_mark.position.y = pile_top + 0.035
     while pile_scoop_marks.size() > 20:
         var oldest := pile_scoop_marks.pop_front()
         oldest.queue_free()
