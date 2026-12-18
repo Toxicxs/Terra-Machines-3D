@@ -237,6 +237,11 @@ func _build_arm() -> void:
     boom_pivot.position = Vector3(0, 0.85, 0.85)
     cab_pivot.add_child(boom_pivot)
     _box(boom_pivot, Vector3(0,0.55,1.0), Vector3(0.65,0.7,2.3), Color(0.92,0.61,0.13))
+    # Reforços soldados e conjunto de pino/buchas na articulação principal.
+    for side in [-1.0, 1.0]:
+        var boom_gusset := _box(boom_pivot, Vector3(side * 0.34, 0.38, 1.48), Vector3(0.12, 0.42, 0.72), Color(0.72,0.45,0.09))
+        boom_gusset.rotation.x = -0.18
+    _add_arm_joint(boom_pivot, Vector3(0, 0.75, 2.05), 0.14, 0.92)
     arm_pivot = Node3D.new()
     arm_pivot.position = Vector3(0,0.75,2.05)
     boom_pivot.add_child(arm_pivot)
@@ -251,6 +256,11 @@ func _build_arm() -> void:
         boom_piston_bodies.append(piston_body)
         boom_piston_rods.append(piston_rod)
     _box(arm_pivot, Vector3(0,0.05,0.9), Vector3(0.48,0.5,1.9), Color(0.83,0.52,0.1))
+    # Chapas de reforço laterais e articulação do pé da caçamba.
+    for side in [-1.0, 1.0]:
+        var arm_gusset := _box(arm_pivot, Vector3(side * 0.255, 0.02, 1.12), Vector3(0.075, 0.3, 0.62), Color(0.68,0.43,0.09))
+        arm_gusset.rotation.x = 0.12
+    _add_arm_joint(arm_pivot, Vector3(0, 0.0, 1.8), 0.11, 0.78)
     bucket_pivot = Node3D.new()
     bucket_pivot.position = Vector3(0,0.0,1.8)
     arm_pivot.add_child(bucket_pivot)
@@ -292,6 +302,28 @@ func _build_arm() -> void:
     bucket_load_visual.visible = false
     bucket_load_visual.scale = Vector3(1.0, 0.01, 1.0)
     bucket_pivot.add_child(bucket_load_visual)
+
+
+func _add_arm_joint(parent: Node3D, center: Vector3, pin_radius: float, pin_width: float) -> void:
+    # Buchas escuras, pino transversal metálico e tampas de retenção.
+    var bushing_radius := pin_radius * 1.28
+    for side in [-1.0, 1.0]:
+        var bushing := _make_cylinder(parent, bushing_radius, 0.16, Color(0.16,0.18,0.2))
+        bushing.position = center + Vector3(side * (pin_width * 0.34), 0, 0)
+        bushing.rotation.z = PI * 0.5
+        var retainer := _make_cylinder(parent, bushing_radius * 1.12, 0.045, Color(0.62,0.64,0.65))
+        retainer.position = center + Vector3(side * (pin_width * 0.43), 0, 0)
+        retainer.rotation.z = PI * 0.5
+    var pin := _make_cylinder(parent, pin_radius, pin_width, Color(0.72,0.75,0.77))
+    pin.position = center
+    pin.rotation.z = PI * 0.5
+    for side in [-1.0, 1.0]:
+        var cap := _make_cylinder(parent, pin_radius * 0.72, 0.035, Color(0.24,0.26,0.28))
+        cap.position = center + Vector3(side * (pin_width * 0.51), 0, 0)
+        cap.rotation.z = PI * 0.5
+        var bolt := _make_cylinder(parent, pin_radius * 0.22, 0.04, Color(0.78,0.8,0.82))
+        bolt.position = center + Vector3(side * (pin_width * 0.535), 0, 0)
+        bolt.rotation.z = PI * 0.5
 
 func _make_cylinder(parent: Node3D, radius: float, height: float, tint: Color) -> MeshInstance3D:
     var piston := MeshInstance3D.new()
