@@ -647,7 +647,11 @@ func _build_water_spray() -> void:
     water_mat.albedo_color = Color(0.48, 0.72, 0.88, 0.72)
     water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
     water_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    water_particles.material = water_mat
+    var droplet_mesh := SphereMesh.new()
+    droplet_mesh.radius = 0.045
+    droplet_mesh.height = 0.09
+    droplet_mesh.material = water_mat
+    water_particles.mesh = droplet_mesh
     service_truck.add_child(water_particles)
 
 func _animate_player_rig(delta: float, moving: bool) -> void:
@@ -1076,6 +1080,8 @@ func _loader_dump() -> void:
         return
     var accepted := truck.receive_material(loader_bucket_units)
     loader_bucket_units -= accepted
+    loader_bucket_fill.visible = loader_bucket_units > 0
+    loader_bucket_fill.scale.y = 1.0 + float(loader_bucket_units) * 0.18
     if accepted > 0:
         machine_audio.play_load()
     mission_label.text = "PÁ-CARREGADEIRA descarregou %d unidades • restante %d" % [accepted, loader_bucket_units]
