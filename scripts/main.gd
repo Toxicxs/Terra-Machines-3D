@@ -85,6 +85,7 @@ var weather_state := 0 # 0 clear, 1 cloudy, 2 rain
 var weather_clock := 0.0
 var weather_duration := 80.0
 var weather_rng := RandomNumberGenerator.new()
+var ground_soil_material: StandardMaterial3D
 
 func _ready() -> void:
     _build_world()
@@ -146,6 +147,7 @@ func _build_world() -> void:
     var soil := StandardMaterial3D.new()
     soil.albedo_color = Color(0.38, 0.29, 0.19)
     soil.roughness = 1.0
+    ground_soil_material = soil
     ground.material_override = soil
     add_child(ground)
     var floor_body := StaticBody3D.new()
@@ -1724,6 +1726,8 @@ func _update_climate(delta: float) -> void:
         env.ambient_light_color = env.ambient_light_color.lerp(Color(0.92, 0.60, 0.38), afternoon_glow * 0.16)
     if daylight < 0.08:
         world_sun.light_energy = 0.035
+    if weather_state == 2:
+        world_sun.light_energy *= 0.72
 
 func _build_backhoe() -> Node3D:
     var vehicle := Node3D.new()
@@ -1895,7 +1899,7 @@ func _update_weather(delta: float) -> void:
         var material := puddle.material_override as StandardMaterial3D
         material.albedo_color.a = 0.12 + ground_wetness * 0.52
         material.roughness = 0.55 - ground_wetness * 0.38
-    if raining:
-        world_sun.light_energy *= 0.985
+    ground_soil_material.albedo_color = Color(0.38, 0.29, 0.19).lerp(Color(0.19, 0.16, 0.13), ground_wetness * 0.72)
+    ground_soil_material.roughness = 1.0 - ground_wetness * 0.24
     var weather_text := "CHUVA" if raining else ("NUBLADO" if weather_state == 1 else "TEMPO ABERTO")
     weather_label.text += "  |  %s  |  SOLO MOLHADO: %d%%" % [weather_text, int(ground_wetness * 100.0)]
