@@ -75,6 +75,7 @@ func _build_body() -> void:
             add_child(roller)
             track_rollers.append(roller)
     _build_track_links()
+    _build_track_guards()
     cab_pivot = Node3D.new()
     cab_pivot.position = Vector3(0, 0.85, 0)
     add_child(cab_pivot)
@@ -172,6 +173,33 @@ func _build_track_links() -> void:
             var cap := _make_cylinder(self, 0.105, 0.5, Color(0.55, 0.57, 0.58))
             cap.position = Vector3(side * 1.49, center_y, z_pos)
             cap.rotation_degrees.z = 90
+
+
+func _build_track_guards() -> void:
+    # Proteções laterais segmentadas, sem cobrir os elos da esteira.
+    var armor_color := Color(0.72, 0.45, 0.09)
+    var dark_metal := Color(0.16, 0.18, 0.2)
+    var bolt_metal := Color(0.62, 0.64, 0.65)
+    for side in [-1.0, 1.0]:
+        for section in range(3):
+            var z_pos := -0.72 + float(section) * 0.72
+            var plate := _box(self, Vector3(side * 1.67, 0.62, z_pos), Vector3(0.09, 0.22, 0.64), armor_color)
+            plate.material_override.metallic = 0.42
+            plate.material_override.roughness = 0.58
+            # Reforço escuro na borda inferior de cada proteção.
+            _box(self, Vector3(side * 1.675, 0.49, z_pos), Vector3(0.095, 0.045, 0.58), dark_metal)
+            for bolt_z in [-0.23, 0.23]:
+                var bolt := _make_cylinder(self, 0.035, 0.035, bolt_metal)
+                bolt.position = Vector3(side * 1.725, 0.65, z_pos + bolt_z)
+                bolt.rotation.z = PI * 0.5
+        # Travessas e suportes aparentes do conjunto de roletes.
+        for z_pos in [-1.12, -0.38, 0.38, 1.12]:
+            _box(self, Vector3(side * 1.43, 0.88, z_pos), Vector3(0.12, 0.12, 0.22), dark_metal)
+        # Parafusos de fixação nas extremidades das proteções.
+        for z_pos in [-1.48, 0.04, 1.48]:
+            var fastener := _make_cylinder(self, 0.045, 0.04, bolt_metal)
+            fastener.position = Vector3(side * 1.73, 0.62, z_pos)
+            fastener.rotation.z = PI * 0.5
 
 func _track_loop_point(distance: float, half_straight: float, radius: float, center_y: float, straight_run: float, arc_length: float) -> Vector2:
     var d := fposmod(distance, straight_run * 2.0 + arc_length * 2.0)
