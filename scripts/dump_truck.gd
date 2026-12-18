@@ -6,6 +6,9 @@ var capacity := 20
 var cargo_visual: MeshInstance3D
 var cargo_tween: Tween
 var wheel_nodes: Array[MeshInstance3D] = []
+var wheel_rest_heights: Array[float] = []
+var suspension_time := 0.0
+var suspension_strength := 0.0
 var front_wheels: Array[MeshInstance3D] = []
 var dump_bed_pivot: Node3D
 var dump_tween: Tween
@@ -43,6 +46,7 @@ func _ready() -> void:
             wheel.material_override = mat
             add_child(wheel)
             wheel_nodes.append(wheel)
+            wheel_rest_heights.append(wheel.position.y)
             if z < 0.0:
                 front_wheels.append(wheel)
 
@@ -52,6 +56,11 @@ func animate_drive(throttle_input: float, steering_input: float, delta: float) -
         wheel.rotate_object_local(Vector3.RIGHT, rolling_speed)
     for wheel in front_wheels:
         wheel.rotation.y = lerpf(wheel.rotation.y, steering_input * 0.32, clampf(delta * 7.0, 0.0, 1.0))
+    suspension_strength = move_toward(suspension_strength, absf(throttle_input), delta * 2.4)
+    suspension_time += delta * (2.0 + absf(throttle_input) * 8.0)
+    for i in range(wheel_nodes.size()):
+        var wheel_phase := suspension_time + float(i) * PI * 0.5
+        wheel_nodes[i].position.y = wheel_rest_heights[i] + sin(wheel_phase) * suspension_strength * 0.045
 
 func _part(pos: Vector3, size: Vector3, tint: Color) -> void:
     var node := MeshInstance3D.new()
