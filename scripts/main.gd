@@ -869,6 +869,7 @@ func _build_player() -> void:
     var skin := StandardMaterial3D.new()
     skin.albedo_color = Color(0.66, 0.43, 0.30)
     skin.roughness = 0.9
+    skin.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     var helmet_mat := StandardMaterial3D.new()
     helmet_mat.albedo_color = Color(1.0, 0.72, 0.06)
     helmet_mat.roughness = 0.62
@@ -877,9 +878,11 @@ func _build_player() -> void:
     reflective.albedo_color = Color(0.95, 0.83, 0.24)
     reflective.emission_enabled = true
     reflective.emission = Color(0.18, 0.12, 0.025)
+    reflective.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     var boot_mat := StandardMaterial3D.new()
     boot_mat.albedo_color = Color(0.045, 0.055, 0.06)
     boot_mat.roughness = 0.95
+    boot_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 
     var torso := MeshInstance3D.new()
     var torso_mesh := CapsuleMesh.new()
@@ -898,6 +901,7 @@ func _build_player() -> void:
     var vest_mat := StandardMaterial3D.new()
     vest_mat.albedo_color = Color(0.98, 0.57, 0.035)
     vest_mat.roughness = 0.82
+    vest_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     vest.material_override = vest_mat
     player_body.add_child(vest)
     for side in [-1.0, 1.0]:
@@ -1152,8 +1156,15 @@ func _build_machine_effects() -> void:
     hud.add_child(root)
 
     var top_panel := PanelContainer.new()
-    top_panel.position = Vector2(18, 16)
-    top_panel.custom_minimum_size = Vector2(390, 104)
+    top_panel.anchor_left = 0.0
+    top_panel.anchor_top = 0.0
+    top_panel.anchor_right = 0.62
+    top_panel.anchor_bottom = 0.0
+    top_panel.offset_left = 18
+    top_panel.offset_top = 16
+    top_panel.offset_right = -8
+    top_panel.offset_bottom = 120
+    top_panel.custom_minimum_size = Vector2(0, 104)
     top_panel.add_theme_stylebox_override("panel", _hud_panel_style())
     root.add_child(top_panel)
     var info := VBoxContainer.new()
@@ -1161,28 +1172,44 @@ func _build_machine_effects() -> void:
     top_panel.add_child(info)
     var title := Label.new()
     title.text = "TERRA MACHINES 3D"
-    title.add_theme_font_size_override("font_size", 20)
+    title.add_theme_font_size_override("font_size", 16)
     title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.24))
     info.add_child(title)
     status_label = Label.new()
     status_label.text = "A PÉ  •  Explore o canteiro"
-    status_label.add_theme_font_size_override("font_size", 15)
+    status_label.add_theme_font_size_override("font_size", 13)
     info.add_child(status_label)
     mission_label = Label.new()
     mission_label.text = "Aproxime-se de uma máquina para operar"
-    mission_label.add_theme_font_size_override("font_size", 13)
+    mission_label.add_theme_font_size_override("font_size", 11)
     mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     info.add_child(mission_label)
 
     weather_label = Label.new()
-    weather_label.position = Vector2(430, 24)
+    weather_label.anchor_left = 1.0
+    weather_label.anchor_top = 0.0
+    weather_label.anchor_right = 1.0
+    weather_label.anchor_bottom = 0.0
+    weather_label.offset_left = -226
+    weather_label.offset_top = 22
+    weather_label.offset_right = -18
+    weather_label.offset_bottom = 82
+    weather_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    weather_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     weather_label.add_theme_color_override("font_color", Color.WHITE)
-    weather_label.add_theme_font_size_override("font_size", 15)
+    weather_label.add_theme_font_size_override("font_size", 13)
     root.add_child(weather_label)
 
     var vehicle_menu := OptionButton.new()
-    vehicle_menu.position = Vector2(18, 132)
-    vehicle_menu.custom_minimum_size = Vector2(250, 44)
+    vehicle_menu.anchor_left = 0.0
+    vehicle_menu.anchor_top = 0.0
+    vehicle_menu.anchor_right = 0.48
+    vehicle_menu.anchor_bottom = 0.0
+    vehicle_menu.offset_left = 18
+    vehicle_menu.offset_top = 132
+    vehicle_menu.offset_right = -6
+    vehicle_menu.offset_bottom = 176
+    vehicle_menu.custom_minimum_size = Vector2(0, 44)
     vehicle_menu.add_theme_font_size_override("font_size", 14)
     for vehicle_name in ["A PÉ", "TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO BASCULANTE", "PÁ-CARREGADEIRA", "CAMINHÃO-PIPA", "MOTONIVELADORA", "ROLO COMPACTADOR", "CAMINHÃO ARTICULADO", "RETROESCAVADEIRA"]:
         vehicle_menu.add_item(vehicle_name)
@@ -1201,8 +1228,15 @@ func _build_machine_effects() -> void:
 
     var enter_button := Button.new()
     enter_button.text = "ENTRAR / SAIR"
-    enter_button.position = Vector2(280, 132)
-    enter_button.custom_minimum_size = Vector2(150, 44)
+    enter_button.anchor_left = 1.0
+    enter_button.anchor_top = 0.0
+    enter_button.anchor_right = 1.0
+    enter_button.anchor_bottom = 0.0
+    enter_button.offset_left = -174
+    enter_button.offset_top = 132
+    enter_button.offset_right = -18
+    enter_button.offset_bottom = 176
+    enter_button.custom_minimum_size = Vector2(156, 44)
     enter_button.pressed.connect(_toggle_vehicle_entry)
     root.add_child(enter_button)
 
