@@ -16,6 +16,8 @@ var truck: MaterialTruck
 var machine_audio: MachineAudio
 var arm_axis := 0.0
 var bucket_axis := 0.0
+var smoothed_aux_drive := 0.0
+var smoothed_aux_turn := 0.0
 var active_machine: Node3D
 var follow_camera: Camera3D
 var machine_mode := 0
@@ -547,24 +549,32 @@ func _process(delta: float) -> void:
         key_steer += 1.0
     var drive := throttle_value if absf(throttle_value) > 0.01 else key_throttle
     var turn := steering_value if absf(steering_value) > 0.01 else key_steer
+    var applied_drive := drive
+    var applied_turn := turn
     if active_machine == machine:
+        smoothed_aux_drive = move_toward(smoothed_aux_drive, 0.0, delta * 3.5)
+        smoothed_aux_turn = move_toward(smoothed_aux_turn, 0.0, delta * 4.0)
         machine.throttle = drive
         machine.steering = turn
     else:
+        smoothed_aux_drive = move_toward(smoothed_aux_drive, drive, delta * (1.8 if absf(drive) > 0.01 else 2.8))
+        smoothed_aux_turn = move_toward(smoothed_aux_turn, turn, delta * (3.0 if absf(turn) > 0.01 else 4.5))
+        applied_drive = smoothed_aux_drive
+        applied_turn = smoothed_aux_turn
         if active_machine != excavator:
-            active_machine.rotate_y(-turn * 1.15 * delta * (1.0 if drive >= 0.0 else -1.0))
-        active_machine.translate(Vector3(0, 0, -drive * 7.0 * delta))
-    machine_audio.set_engine_state(machine_mode, drive, active_machine.global_position)
+            active_machine.rotate_y(-applied_turn * 1.15 * delta * (1.0 if applied_drive >= 0.0 else -1.0))
+        active_machine.translate(Vector3(0, 0, -applied_drive * 7.0 * delta))
+    machine_audio.set_engine_state(machine_mode, applied_drive, active_machine.global_position)
     for emitter_index in range(machine_dust_emitters.size()):
         var emitter: CPUParticles3D = machine_dust_emitters[emitter_index]
-        emitter.emitting = emitter_index == machine_mode and absf(drive) > 0.22
+        emitter.emitting = emitter_index == machine_mode and absf(applied_drive) > 0.22
     if active_machine == truck:
-        truck.animate_drive(drive, turn, delta)
+        truck.animate_drive(applied_drive, applied_turn, delta)
     elif active_machine == excavator:
-        excavator.animate_drive(drive, delta)
+        excavator.animate_drive(applied_drive, delta)
     elif active_machine == machine:
-        _animate_dozer_tracks(drive, delta)
-    excavator.cab_turn_input = turn if active_machine == excavator else 0.0
+        _animate_dozer_tracks(applied_drive, delta)
+    excavator.cab_turn_input = applied_turn if active_machine == excavator else 0.0
     excavator.boom_input = arm_axis if active_machine == excavator else 0.0
     excavator.bucket_input = bucket_axis if active_machine == excavator else 0.0
     _update_camera(delta)
