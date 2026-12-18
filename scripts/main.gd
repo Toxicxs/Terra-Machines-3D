@@ -1650,14 +1650,14 @@ func _build_camera() -> void:
     follow_camera.near = 0.1
     follow_camera.far = 260.0
     add_child(follow_camera)
-    # Ativa a câmera somente depois de entrar na árvore de cena.
-    follow_camera.make_current()
     if player != null:
         follow_camera.global_position = player.global_position + Vector3(0, 2.8, 5.2)
         follow_camera.look_at(player.global_position + Vector3(0, 1.35, 0), Vector3.UP)
     else:
         follow_camera.position = Vector3(2.5, 3.0, 13.2)
         follow_camera.look_at(Vector3(2.5, 1.35, 8.0), Vector3.UP)
+    # Ativa depois de adicionar e posicionar a câmera.
+    follow_camera.make_current()
 
 func _build_hud() -> void:
     hud = CanvasLayer.new()
