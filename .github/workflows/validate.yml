@@ -2,7 +2,7 @@ name: Validate Godot project
 
 on:
   push:
-    branches: [main]
+    branches: [main, godot-mobile-visual]
   pull_request:
     branches: [main]
   workflow_dispatch:
