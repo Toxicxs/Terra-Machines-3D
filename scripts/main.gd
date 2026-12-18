@@ -22,11 +22,14 @@ var track_marks: Array[MeshInstance3D] = []
 var material_pile: MeshInstance3D
 var pile_remaining := 20
 var dozer_rollers: Array[MeshInstance3D] = []
+var machine_dust_emitters: Array[CPUParticles3D] = []
+var scoop_dust_emitter: CPUParticles3D
 
 func _ready() -> void:
     _build_world()
     _build_vehicle()
     _build_equipment()
+    _build_machine_effects()
     active_machine = machine
     _build_camera()
     _build_hud()
@@ -384,6 +387,46 @@ func _build_equipment() -> void:
     truck.rotation_degrees.y = 180
     add_child(truck)
 
+func _build_machine_effects() -> void:
+    # Poeira leve atrás de cada máquina durante o deslocamento.
+    for vehicle_node in [machine, excavator, truck]:
+        var dust := CPUParticles3D.new()
+        dust.name = "MovementDust"
+        dust.position = Vector3(0, 0.22, 1.45)
+        dust.amount = 14
+        dust.lifetime = 0.75
+        dust.explosiveness = 0.0
+        dust.emitting = false
+        dust.direction = Vector3(0, 0.65, 0)
+        dust.spread = 38.0
+        dust.gravity = Vector3(0, 1.4, 0)
+        dust.initial_velocity_min = 0.35
+        dust.initial_velocity_max = 1.15
+        dust.scale_amount_min = 0.12
+        dust.scale_amount_max = 0.32
+        dust.color = Color(0.55, 0.42, 0.29, 0.48)
+        vehicle_node.add_child(dust)
+        machine_dust_emitters.append(dust)
+
+    # Pequena nuvem ao recolher material, sem simular física pesada.
+    scoop_dust_emitter = CPUParticles3D.new()
+    scoop_dust_emitter.name = "ScoopDust"
+    scoop_dust_emitter.position = Vector3(0, 0.55, 2.1)
+    scoop_dust_emitter.amount = 18
+    scoop_dust_emitter.lifetime = 0.65
+    scoop_dust_emitter.one_shot = true
+    scoop_dust_emitter.explosiveness = 0.92
+    scoop_dust_emitter.emitting = false
+    scoop_dust_emitter.direction = Vector3(0, 1.0, 0)
+    scoop_dust_emitter.spread = 55.0
+    scoop_dust_emitter.gravity = Vector3(0, 1.8, 0)
+    scoop_dust_emitter.initial_velocity_min = 0.45
+    scoop_dust_emitter.initial_velocity_max = 1.6
+    scoop_dust_emitter.scale_amount_min = 0.10
+    scoop_dust_emitter.scale_amount_max = 0.28
+    scoop_dust_emitter.color = Color(0.62, 0.47, 0.31, 0.58)
+    excavator.add_child(scoop_dust_emitter)
+
 func _build_camera() -> void:
     follow_camera = Camera3D.new()
     follow_camera.name = "FollowCamera"
@@ -506,6 +549,9 @@ func _process(delta: float) -> void:
         if active_machine != excavator:
             active_machine.rotate_y(-turn * 1.15 * delta * (1.0 if drive >= 0.0 else -1.0))
         active_machine.translate(Vector3(0, 0, -drive * 7.0 * delta))
+    for emitter_index in range(machine_dust_emitters.size()):
+        var emitter: CPUParticles3D = machine_dust_emitters[emitter_index]
+        emitter.emitting = emitter_index == machine_mode and absf(drive) > 0.22
     if active_machine == truck:
         truck.animate_drive(drive, turn, delta)
     elif active_machine == excavator:
@@ -597,6 +643,8 @@ func _scoop_material() -> void:
         return
     if excavator.scoop():
         pile_remaining -= 1
+        scoop_dust_emitter.restart()
+        scoop_dust_emitter.emitting = true
         var remaining_ratio := float(pile_remaining) / 20.0
         material_pile.scale.y = maxf(remaining_ratio, 0.04)
         material_pile.position.y = 1.2 * material_pile.scale.y
