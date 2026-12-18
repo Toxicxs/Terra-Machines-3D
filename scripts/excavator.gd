@@ -132,9 +132,48 @@ func _build_body() -> void:
         mirror_arm.rotation.z = PI * 0.5
         _box(cab_pivot, Vector3(0.35 + x_side * 0.82, 1.2, -0.48), Vector3(0.08,0.2,0.28), Color(0.12,0.13,0.14))
     _build_access_details()
+    _build_surface_finish()
     # Luzes de segurança traseiras adicionais, voltadas para a área de trabalho.
     _add_work_light(self, Vector3(-0.72, 1.48, -1.62), Color(1.0,0.88,0.64), 1.8, 15.0, Vector3(-18.0, 0.0, 0.0))
     _add_work_light(self, Vector3(0.72, 1.48, -1.62), Color(1.0,0.88,0.64), 1.8, 15.0, Vector3(-18.0, 0.0, 0.0))
+
+func _build_surface_finish() -> void:
+    # Acabamento de pintura industrial: verniz mais acetinado nas chapas amarelas.
+    var paint := StandardMaterial3D.new()
+    paint.albedo_color = Color(0.86, 0.49, 0.075)
+    paint.metallic = 0.34
+    paint.roughness = 0.46
+    var dark_grime := StandardMaterial3D.new()
+    dark_grime.albedo_color = Color(0.19, 0.15, 0.1, 0.62)
+    dark_grime.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    dark_grime.roughness = 0.96
+    var worn_metal := StandardMaterial3D.new()
+    worn_metal.albedo_color = Color(0.48, 0.49, 0.48)
+    worn_metal.metallic = 0.72
+    worn_metal.roughness = 0.58
+    # Faixas inferiores de poeira e lama sobre as laterais do chassi.
+    for side in [-1.0, 1.0]:
+        var mud_band := _box(self, Vector3(side * 1.414, 0.76, -0.02), Vector3(0.018,0.16,2.65), Color(0.2,0.16,0.11))
+        mud_band.material_override = dark_grime
+        # Pequenas marcas de abrasão nas bordas das proteções.
+        for mark_index in range(4):
+            var z_pos := -1.02 + float(mark_index) * 0.66
+            var scrape := _box(self, Vector3(side * 1.724, 0.55, z_pos), Vector3(0.012,0.018,0.18), Color(0.48,0.49,0.48))
+            scrape.material_override = worn_metal
+        # Parafusos de acabamento nos painéis laterais do motor.
+        for z_pos in [-1.02, -0.42]:
+            var fastener := _make_cylinder(self, 0.028, 0.025, Color(0.7,0.71,0.7))
+            fastener.position = Vector3(side * 1.435, 1.0, z_pos)
+            fastener.rotation.z = PI * 0.5
+    # Pinos e pontos de fixação visíveis na tampa superior do motor.
+    for x_pos in [-0.56, 0.56]:
+        for z_pos in [-1.08, -0.36]:
+            var hatch_bolt := _make_cylinder(self, 0.032, 0.025, Color(0.68,0.7,0.71))
+            hatch_bolt.position = Vector3(x_pos, 1.45, z_pos)
+    # Reforço de acabamento nas extremidades da caçamba, com metal gasto.
+    for side in [-1.0, 1.0]:
+        var cutting_edge := _box(bucket_pivot if bucket_pivot != null else self, Vector3(side * 0.43, -0.57, 0.83), Vector3(0.045,0.07,0.34), Color(0.48,0.49,0.48))
+        cutting_edge.material_override = worn_metal
 
 func _build_access_details() -> void:
     # Degraus metálicos com superfície antiderrapante junto ao lado de acesso.
