@@ -843,8 +843,6 @@ func _update_exhaust_effects(engine_running: bool, throttle_amount: float) -> vo
             emitter.scale_amount_max = 0.26 + load * 0.16
             emitter.color = Color(0.34, 0.35, 0.36, 0.24 + load * 0.13)
             emitter.direction = Vector3(wind_strength * 0.18, 1.0, 0.025)
-        else:
-            emitter.amount = 0
 
 func _build_vehicle() -> void:
     machine = VehicleScript.new()
