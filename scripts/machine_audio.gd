@@ -17,6 +17,9 @@ var scoop_envelope := 0.0
 var dump_envelope := 0.0
 var load_envelope := 0.0
 var hydraulic_envelope := 0.0
+var start_envelope := 0.0
+var stop_envelope := 0.0
+var previous_engine_on := false
 var rng := RandomNumberGenerator.new()
 
 # Profiles: idle RPM, working RPM, firing pulses/revolution, exhaust body, mechanical rattle, turbo whine, overall gain.
@@ -52,6 +55,10 @@ func set_engine_state(mode: int, throttle_value: float, world_position: Vector3,
     throttle = clampf(throttle_value, -1.0, 1.0) if enabled else 0.0
     if enabled and not engine_on:
         engine_gain = 0.0
+        start_envelope = 1.0
+        stop_envelope = 0.0
+    elif not enabled and engine_on:
+        stop_envelope = 1.0
     engine_on = enabled
     player.global_position = world_position
 
@@ -65,7 +72,7 @@ func play_load() -> void:
     load_envelope = 0.8
 
 func play_hydraulic() -> void:
-    hydraulic_envelope = 1.0
+    hydraulic_envelope = maxf(hydraulic_envelope, 0.72)
 
 func _process(delta: float) -> void:
     if playback == null:
@@ -117,6 +124,13 @@ func _process(delta: float) -> void:
             combustion = engine_sample
             turbo_phase = fposmod(turbo_phase + TAU * turbo_frequency / generator.mix_rate, TAU)
         var transient := 0.0
+        if start_envelope > 0.001:
+            var start_sweep := sin(t * (72.0 + (1.0 - start_envelope) * 210.0))
+            transient += (start_sweep * 0.62 + rng.randf_range(-1.0, 1.0) * 0.38) * start_envelope * 0.16
+            start_envelope = maxf(0.0, start_envelope - 1.0 / (generator.mix_rate * 1.35))
+        if stop_envelope > 0.001:
+            transient += (sin(t * (48.0 + stop_envelope * 35.0)) * 0.7 + rng.randf_range(-1.0, 1.0) * 0.3) * stop_envelope * 0.12
+            stop_envelope = maxf(0.0, stop_envelope - 1.0 / (generator.mix_rate * 0.85))
         if scoop_envelope > 0.001:
             transient += (rng.randf_range(-1.0, 1.0) * 0.55 + sin(t * 145.0) * 0.45) * scoop_envelope * 0.10
             scoop_envelope = maxf(0.0, scoop_envelope - 1.0 / (generator.mix_rate * 0.42))
