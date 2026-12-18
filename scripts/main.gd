@@ -844,6 +844,35 @@ func _unload_truck_cargo() -> void:
     machine_audio.play_dump()
     mission_label.text = "ENTREGA CONCLUÍDA • %d unidades descarregadas na área de estoque" % unloaded
 
+func _animate_material_transfer(amount: int) -> void:
+    if excavator == null or truck == null or amount <= 0:
+        return
+    var source := excavator.bucket_pivot.global_transform * Vector3(0, -0.22, 0.48)
+    var target := truck.dump_bed_pivot.global_transform * Vector3(0, 0.82, 0.0)
+    var chunk_count := mini(amount * 3, 12)
+    for i in range(chunk_count):
+        var chunk := MeshInstance3D.new()
+        chunk.name = "FallingSoilChunk"
+        var chunk_mesh := SphereMesh.new()
+        chunk_mesh.radius = 0.16 + float(i % 3) * 0.035
+        chunk_mesh.height = 0.18 + float(i % 2) * 0.04
+        chunk.mesh = chunk_mesh
+        var soil_material := StandardMaterial3D.new()
+        soil_material.albedo_color = Color(0.40 + float(i % 3) * 0.025, 0.27, 0.15)
+        soil_material.roughness = 1.0
+        chunk.material_override = soil_material
+        add_child(chunk)
+        var spread := Vector3(cos(float(i) * 2.4) * 0.28, float(i % 3) * 0.12, sin(float(i) * 2.4) * 0.28)
+        chunk.global_position = source + spread
+        chunk.scale = Vector3.ONE * (0.75 + float(i % 3) * 0.16)
+        var tween := create_tween()
+        tween.set_trans(Tween.TRANS_QUAD)
+        tween.set_ease(Tween.EASE_IN)
+        tween.tween_property(chunk, "global_position", target + spread * 0.55, 0.42).set_delay(float(i % 4) * 0.055)
+        tween.parallel().tween_property(chunk, "rotation", Vector3(float(i) * 0.7, float(i) * 1.1, float(i) * 0.45), 0.42).set_delay(float(i % 4) * 0.055)
+        tween.parallel().tween_property(chunk, "scale", Vector3.ONE * 0.18, 0.42).set_delay(float(i % 4) * 0.055)
+        tween.tween_callback(chunk.queue_free)
+
 func _unload_material() -> void:
     if active_machine != excavator:
         mission_label.text = "Selecione a ESCAVADEIRA para descarregar"
@@ -861,6 +890,7 @@ func _unload_material() -> void:
         return
     var accepted := truck.receive_material(amount)
     if accepted > 0:
+        _animate_material_transfer(accepted)
         machine_audio.play_load()
     delivered += accepted
     mission_label.text = "DESCARGA: %d unidades | Total entregue: %d" % [accepted, delivered]
