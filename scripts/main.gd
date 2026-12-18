@@ -496,6 +496,45 @@ func _build_industrial_props() -> void:
         pipe.material_override = pipe_mat
         add_child(pipe)
 
+    # Pequena estação de manutenção com pneus sobressalentes e bancada.
+    for tire_stack in range(2):
+        var tire_x := 15.0 + float(tire_stack) * 2.0
+        for tire_level in range(3):
+            var tire := MeshInstance3D.new()
+            var tire_mesh := TorusMesh.new()
+            tire_mesh.inner_radius = 0.31
+            tire_mesh.outer_radius = 0.48
+            tire.mesh = tire_mesh
+            tire.position = Vector3(tire_x, 0.49 + float(tire_level) * 0.24, -29.0)
+            var tire_mat := StandardMaterial3D.new()
+            tire_mat.albedo_color = Color(0.075, 0.082, 0.085)
+            tire_mat.roughness = 0.96
+            tire_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+            tire.material_override = tire_mat
+            add_child(tire)
+
+    _make_box("MaintenanceWorkbench", Vector3(20.0, 0.72, -29.0),
+        Vector3(2.8, 0.16, 1.0), Color(0.22, 0.27, 0.29))
+    for leg_x in [-1.15, 1.15]:
+        for leg_z in [-0.34, 0.34]:
+            _make_box("WorkbenchLeg",
+                Vector3(20.0 + leg_x, 0.34, -29.0 + leg_z),
+                Vector3(0.12, 0.72, 0.12), Color(0.18, 0.20, 0.21))
+    _make_box("WorkbenchToolbox", Vector3(19.55, 1.02, -29.0),
+        Vector3(0.72, 0.42, 0.62), Color(0.78, 0.28, 0.08))
+    _make_box("ToolboxHandle", Vector3(19.55, 1.26, -28.67),
+        Vector3(0.32, 0.045, 0.045), Color(0.72, 0.74, 0.72))
+    for drawer in range(2):
+        _make_box("ToolboxDrawer",
+            Vector3(19.55, 0.91 - float(drawer) * 0.15, -28.67),
+            Vector3(0.58, 0.055, 0.035), Color(0.20, 0.23, 0.24))
+    _make_box("MaintenanceCabinet", Vector3(23.0, 1.0, -29.0),
+        Vector3(1.0, 2.0, 0.72), Color(0.20, 0.39, 0.43))
+    _make_box("CabinetDoor", Vector3(23.0, 1.0, -28.61),
+        Vector3(0.82, 1.78, 0.045), Color(0.27, 0.48, 0.51))
+    _make_box("CabinetHandle", Vector3(23.31, 1.0, -28.56),
+        Vector3(0.055, 0.28, 0.045), Color(0.82, 0.69, 0.32))
+
 func _build_ground_surface_details() -> void:
     # Manchas achatadas de solo revolvido, posicionadas fora das rotas principais.
     var patch_positions := [
