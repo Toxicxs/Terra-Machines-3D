@@ -123,6 +123,26 @@ func _build_body() -> void:
         mirror_arm.position = Vector3(0.35 + x_side * 0.68, 1.2, -0.48)
         mirror_arm.rotation.z = PI * 0.5
         _box(cab_pivot, Vector3(0.35 + x_side * 0.82, 1.2, -0.48), Vector3(0.08,0.2,0.28), Color(0.12,0.13,0.14))
+    _build_access_details()
+
+func _build_access_details() -> void:
+    # Degraus metálicos com superfície antiderrapante junto ao lado de acesso.
+    var step_material := Color(0.16,0.18,0.2)
+    var tread_material := Color(0.58,0.6,0.61)
+    for step_index in range(3):
+        var step_y := 0.34 + float(step_index) * 0.22
+        var step_z := 0.55 - float(step_index) * 0.28
+        _box(self, Vector3(-1.18, step_y, step_z), Vector3(0.52,0.09,0.32), step_material)
+        for rib in range(5):
+            _box(self, Vector3(-1.18, step_y + 0.052, step_z - 0.12 + float(rib) * 0.06), Vector3(0.44,0.018,0.018), tread_material)
+    # Corrimão tubular de acesso, com montantes e travessa superior.
+    for z_pos in [-0.05, 0.62]:
+        var post := _make_cylinder(self, 0.035, 0.82, Color(0.72,0.74,0.75))
+        post.position = Vector3(-1.32, 0.92, z_pos)
+    var rail := _make_cylinder(self, 0.04, 0.72, Color(0.78,0.8,0.81))
+    rail.position = Vector3(-1.32, 1.34, 0.285)
+    rail.rotation.x = PI * 0.5
+
 
 
 func _build_track_links() -> void:
@@ -302,6 +322,11 @@ func _build_arm() -> void:
     bucket_load_visual.visible = false
     bucket_load_visual.scale = Vector3(1.0, 0.01, 1.0)
     bucket_pivot.add_child(bucket_load_visual)
+    # Cordões discretos de solda sobre as chapas de reforço do braço.
+    for side in [-1.0, 1.0]:
+        for weld_index in range(4):
+            var weld := _box(arm_pivot, Vector3(side * 0.258, 0.18, 0.9 + float(weld_index) * 0.13), Vector3(0.012,0.035,0.07), Color(0.9,0.67,0.28))
+            weld.material_override.metallic = 0.55
 
 
 func _add_arm_joint(parent: Node3D, center: Vector3, pin_radius: float, pin_width: float) -> void:
