@@ -78,6 +78,7 @@ func _build_world() -> void:
     _build_vegetation()
     _build_site_signage()
     _build_industrial_props()
+    _build_ground_surface_details()
 
 func _build_perimeter_fences() -> void:
     var fence_mat := Color(0.28, 0.31, 0.32)
@@ -186,6 +187,49 @@ func _build_industrial_props() -> void:
         cone_mat.roughness = 0.85
         cone.material_override = cone_mat
         add_child(cone)
+
+func _build_ground_surface_details() -> void:
+    # Manchas achatadas de solo revolvido, posicionadas fora das rotas principais.
+    var patch_positions := [
+        Vector3(-34, 0.012, -7), Vector3(-29, 0.012, 13), Vector3(-24, 0.012, 29),
+        Vector3(-18, 0.012, 35), Vector3(29, 0.012, -18), Vector3(35, 0.012, 12),
+        Vector3(25, 0.012, 31), Vector3(12, 0.012, 35), Vector3(-36, 0.012, 22),
+        Vector3(34, 0.012, -29), Vector3(-31, 0.012, -30), Vector3(20, 0.012, -34)
+    ]
+    for i in range(patch_positions.size()):
+        var patch := MeshInstance3D.new()
+        var patch_mesh := SphereMesh.new()
+        patch_mesh.radius = 1.0
+        patch_mesh.height = 0.12
+        patch.mesh = patch_mesh
+        patch.position = patch_positions[i]
+        patch.scale = Vector3(2.0 + float(i % 3) * 0.55, 0.22, 1.15 + float(i % 4) * 0.28)
+        patch.rotation_degrees.y = float((i * 29) % 180)
+        var patch_mat := StandardMaterial3D.new()
+        patch_mat.albedo_color = Color(0.25 + float(i % 4) * 0.018, 0.185 + float(i % 3) * 0.018, 0.12)
+        patch_mat.roughness = 1.0
+        patch.material_override = patch_mat
+        add_child(patch)
+
+    # Pequenas pedras de tamanhos variados para quebrar a repetição do solo.
+    for i in range(32):
+        var rock := MeshInstance3D.new()
+        var rock_mesh := SphereMesh.new()
+        rock_mesh.radius = 0.18
+        rock_mesh.height = 0.28
+        rock.mesh = rock_mesh
+        var rock_x := float(((i * 23) % 73) - 36)
+        var rock_z := float(((i * 31) % 71) - 35)
+        if absf(rock_x) < 23.0 and absf(rock_z) < 23.0:
+            rock_x = 26.0 + float(i % 7) * 1.15
+        rock.position = Vector3(rock_x, 0.11, rock_z)
+        rock.scale = Vector3(1.0 + float(i % 4) * 0.35, 0.55, 0.8 + float(i % 3) * 0.3)
+        rock.rotation_degrees.y = float((i * 41) % 360)
+        var rock_mat := StandardMaterial3D.new()
+        rock_mat.albedo_color = Color(0.31 + float(i % 4) * 0.035, 0.29 + float(i % 3) * 0.025, 0.24)
+        rock_mat.roughness = 1.0
+        rock.material_override = rock_mat
+        add_child(rock)
 
 func _build_terrain_details() -> void:
     var mound_positions := [
