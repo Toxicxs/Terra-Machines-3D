@@ -21,6 +21,7 @@ var track_timer := 0.0
 var track_marks: Array[MeshInstance3D] = []
 var material_pile: MeshInstance3D
 var pile_remaining := 20
+var dozer_rollers: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     _build_world()
@@ -101,6 +102,21 @@ func _build_vehicle() -> void:
     _vehicle_part(machine, Vector3(0, 0.35, -2.0), Vector3(3.2, 0.8, 0.35), Color(0.48,0.5,0.52))
     for side in [-1.0, 1.0]:
         _vehicle_part(machine, Vector3(side * 1.48, 0.35, 0), Vector3(0.42,0.65,3.8), Color(0.12,0.13,0.14))
+        for z_pos in [-1.25, 0.0, 1.25]:
+            var roller := MeshInstance3D.new()
+            var roller_mesh := CylinderMesh.new()
+            roller_mesh.top_radius = 0.34
+            roller_mesh.bottom_radius = 0.34
+            roller_mesh.height = 0.5
+            roller.mesh = roller_mesh
+            roller.position = Vector3(side * 1.53, 0.35, z_pos)
+            roller.rotation_degrees.z = 90
+            var roller_mat := StandardMaterial3D.new()
+            roller_mat.albedo_color = Color(0.32, 0.34, 0.35)
+            roller_mat.metallic = 0.35
+            roller.material_override = roller_mat
+            machine.add_child(roller)
+            dozer_rollers.append(roller)
 
 func _vehicle_part(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> void:
     var part := MeshInstance3D.new()
@@ -249,6 +265,8 @@ func _process(delta: float) -> void:
         active_machine.translate(Vector3(0, 0, -drive * 7.0 * delta))
     if active_machine == truck:
         truck.animate_drive(drive, turn, delta)
+    elif active_machine == machine:
+        _animate_dozer_tracks(drive, delta)
     excavator.boom_input = arm_axis if active_machine == excavator else 0.0
     excavator.bucket_input = bucket_axis if active_machine == excavator else 0.0
     _update_camera(delta)
@@ -269,6 +287,11 @@ func _process(delta: float) -> void:
         mission_label.text = "CARGA NA CAÇAMBA: %d/%d • Leve ao caminhão" % [excavator.material_units, excavator.max_material]
     else:
         mission_label.text = "MISSÃO 01 • Recolha material e abasteça o caminhão"
+
+func _animate_dozer_tracks(drive: float, delta: float) -> void:
+    var rotation_amount := -drive * 5.0 * delta
+    for roller in dozer_rollers:
+        roller.rotate_object_local(Vector3.RIGHT, rotation_amount)
 
 func _leave_tracks() -> void:
     if active_machine == null:
