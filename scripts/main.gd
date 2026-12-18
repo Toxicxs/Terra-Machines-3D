@@ -1605,3 +1605,201 @@ func _unload_material() -> void:
         machine_audio.play_load()
     delivered += accepted
     mission_label.text = "DESCARGA: %d unidades | Total entregue: %d" % [accepted, delivered]
+
+
+func _build_weather_objects() -> void:
+    for i in range(7):
+        var cloud := Node3D.new()
+        cloud.name = "DriftingCloud_%d" % i
+        cloud.position = Vector3(-48.0 + float(i) * 16.0, 23.0 + float(i % 3) * 2.0, -28.0 + float((i * 11) % 56))
+        for j in range(4):
+            var puff := MeshInstance3D.new()
+            var puff_mesh := SphereMesh.new()
+            puff_mesh.radius = 2.2 + float((i + j) % 3) * 0.55
+            puff_mesh.height = 2.1
+            puff.mesh = puff_mesh
+            puff.position = Vector3(float(j) * 2.0 - 3.0, float(j % 2) * 0.45, 0)
+            var cloud_mat := StandardMaterial3D.new()
+            cloud_mat.albedo_color = Color(0.82, 0.86, 0.9, 0.82)
+            cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+            cloud_mat.roughness = 1.0
+            puff.material_override = cloud_mat
+            cloud.add_child(puff)
+        add_child(cloud)
+        cloud_nodes.append(cloud)
+
+func _build_mud_areas() -> void:
+    mud_patches = [Vector3(29, 0, 25), Vector3(-30, 0, 17), Vector3(5, 0, 31), Vector3(33, 0, -18)]
+    for i in range(mud_patches.size()):
+        var mud := MeshInstance3D.new()
+        mud.name = "DeepMudPatch"
+        var mud_mesh := SphereMesh.new()
+        mud_mesh.radius = 1.0
+        mud_mesh.height = 0.12
+        mud.mesh = mud_mesh
+        mud.position = mud_patches[i] + Vector3(0, 0.025, 0)
+        mud.scale = Vector3(4.0 + float(i % 2), 0.22, 2.5)
+        mud.rotation.y = float(i) * 0.73
+        var mud_mat := StandardMaterial3D.new()
+        mud_mat.albedo_color = Color(0.12, 0.095, 0.065)
+        mud_mat.roughness = 0.96
+        mud.material_override = mud_mat
+        add_child(mud)
+        for rut in [-1.0, 1.0]:
+            var rut_mark := MeshInstance3D.new()
+            var rut_mesh := BoxMesh.new()
+            rut_mesh.size = Vector3(0.32, 0.035, 3.0)
+            rut_mark.mesh = rut_mesh
+            rut_mark.position = mud_patches[i] + Vector3(rut * 1.0, 0.045, 0)
+            rut_mark.rotation.y = mud.rotation.y
+            var rut_mat := StandardMaterial3D.new()
+            rut_mat.albedo_color = Color(0.075, 0.06, 0.045)
+            rut_mat.roughness = 1.0
+            rut_mark.material_override = rut_mat
+            add_child(rut_mark)
+
+func _is_in_mud(position: Vector3) -> bool:
+    for patch_position in mud_patches:
+        var offset := position - patch_position
+        if Vector2(offset.x, offset.z).length() < 4.2:
+            return true
+    return false
+
+func _update_climate(delta: float) -> void:
+    climate_time_minutes = fposmod(climate_time_minutes + delta * 2.0, 1440.0)
+    wind_clock += delta
+    var hour := climate_time_minutes / 60.0
+    var minute := int(fposmod(climate_time_minutes, 60.0))
+    var hour_text := "%02d:%02d" % [int(hour), minute]
+    var daylight := clampf(sin((hour - 6.0) * PI / 12.0), 0.0, 1.0)
+    var afternoon_glow := clampf(1.0 - absf(hour - 16.0) / 4.5, 0.0, 1.0)
+    world_sun.light_energy = 0.12 + daylight * 1.35
+    world_sun.light_color = Color(1.0, 0.66 + daylight * 0.28, 0.48 + daylight * 0.42).lerp(Color(1.0, 0.96, 0.86), daylight)
+    world_sun.rotation_degrees = Vector3(-maxf(daylight, 0.02) * 78.0, (hour - 12.0) * 15.0, 0)
+    var env := world_environment.environment
+    env.ambient_light_energy = 0.22 + daylight * 0.72
+    env.ambient_light_color = Color(0.16, 0.20, 0.32).lerp(Color(0.72, 0.78, 0.85), daylight)
+    var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
+    if sky_mat != null:
+        sky_mat.sky_top_color = Color(0.018, 0.028, 0.09).lerp(Color(0.18, 0.38, 0.68), daylight)
+        sky_mat.sky_horizon_color = Color(0.08, 0.10, 0.18).lerp(Color(0.72, 0.78, 0.84), daylight)
+        sky_mat.ground_horizon_color = Color(0.08, 0.09, 0.12).lerp(Color(0.42, 0.46, 0.48), daylight)
+    moon_visual.visible = daylight < 0.32
+    var moon_angle := (hour - 18.0) * PI / 12.0
+    moon_visual.position = Vector3(cos(moon_angle) * 48.0, 22.0 + sin(moon_angle) * 18.0, -38.0)
+    wind_strength = 0.18 + (0.5 + 0.5 * sin(wind_clock * 0.19)) * 0.72
+    for cloud in cloud_nodes:
+        cloud.position.x += delta * (0.28 + wind_strength * 0.72)
+        if cloud.position.x > 55.0:
+            cloud.position.x = -55.0
+    for i in range(wind_nodes.size()):
+        var node := wind_nodes[i]
+        var phase := wind_clock * (0.8 + wind_strength) + float(i) * 0.71
+        node.rotation.z = sin(phase) * 0.035 * wind_strength
+        node.rotation.x = cos(phase * 0.7) * 0.018 * wind_strength
+    var period := "MANHÃ" if hour < 12.0 else ("TARDE" if hour < 18.0 else ("NOITE" if hour >= 19.0 or hour < 5.0 else "ENTARDECER"))
+    var climate := "céu claro" if daylight > 0.62 else ("crepúsculo" if daylight > 0.08 else "noite")
+    weather_label.text = "%s  |  %s  |  Vento: %d%%  |  %s" % [hour_text, period, int(wind_strength * 100.0), climate]
+    if afternoon_glow > 0.0 and daylight > 0.0:
+        env.ambient_light_color = env.ambient_light_color.lerp(Color(0.92, 0.60, 0.38), afternoon_glow * 0.16)
+    if daylight < 0.08:
+        world_sun.light_energy = 0.035
+
+func _build_backhoe() -> Node3D:
+    var vehicle := Node3D.new()
+    vehicle.name = "BackhoeLoader"
+    vehicle.position = Vector3(-8, 0, 27)
+    add_child(vehicle)
+    _vehicle_part(vehicle, Vector3(0, 0.78, 0.15), Vector3(2.35, 0.78, 3.9), Color(0.88, 0.58, 0.10))
+    _vehicle_part(vehicle, Vector3(0, 1.62, -0.65), Vector3(1.75, 1.35, 1.7), Color(0.16, 0.20, 0.22))
+    _vehicle_part(vehicle, Vector3(0, 2.12, -0.65), Vector3(1.48, 0.78, 1.42), Color(0.24, 0.43, 0.52))
+    _vehicle_part(vehicle, Vector3(0, 0.68, -2.05), Vector3(2.0, 0.18, 0.62), Color(0.47, 0.49, 0.50))
+    for side in [-1.0, 1.0]:
+        for z in [-1.25, 1.35]:
+            var wheel := MeshInstance3D.new()
+            var wheel_mesh := CylinderMesh.new()
+            wheel_mesh.top_radius = 0.58
+            wheel_mesh.bottom_radius = 0.58
+            wheel_mesh.height = 0.34
+            wheel.mesh = wheel_mesh
+            wheel.position = Vector3(side * 1.22, 0.58, z)
+            wheel.rotation_degrees.z = 90
+            var rubber := StandardMaterial3D.new()
+            rubber.albedo_color = Color(0.045, 0.05, 0.05)
+            wheel.material_override = rubber
+            vehicle.add_child(wheel)
+    backhoe_boom = Node3D.new()
+    backhoe_boom.name = "BackhoeRearBoom"
+    backhoe_boom.position = Vector3(0, 1.65, 1.65)
+    vehicle.add_child(backhoe_boom)
+    _vehicle_part(backhoe_boom, Vector3(0, 0.18, 0.68), Vector3(0.38, 0.42, 1.75), Color(0.84, 0.54, 0.10))
+    backhoe_stick = Node3D.new()
+    backhoe_stick.name = "BackhoeDipperStick"
+    backhoe_stick.position = Vector3(0, 0.20, 1.42)
+    backhoe_boom.add_child(backhoe_stick)
+    _vehicle_part(backhoe_stick, Vector3(0, -0.06, 0.62), Vector3(0.26, 0.30, 1.45), Color(0.80, 0.51, 0.09))
+    backhoe_bucket = Node3D.new()
+    backhoe_bucket.name = "BackhoeBucketPivot"
+    backhoe_bucket.position = Vector3(0, -0.12, 1.28)
+    backhoe_stick.add_child(backhoe_bucket)
+    _vehicle_part(backhoe_bucket, Vector3(0, -0.18, 0.22), Vector3(0.95, 0.36, 0.62), Color(0.42, 0.45, 0.46))
+    _vehicle_part(backhoe_bucket, Vector3(0, -0.38, 0.45), Vector3(0.88, 0.12, 0.20), Color(0.30, 0.32, 0.33))
+    backhoe_fill = _vehicle_part(backhoe_bucket, Vector3(0, 0.02, 0.18), Vector3(0.68, 0.08, 0.35), Color(0.40, 0.26, 0.14))
+    backhoe_fill.visible = false
+    _vehicle_part(vehicle, Vector3(-1.35, 0.55, 0.05), Vector3(0.28, 0.9, 0.3), Color(0.34, 0.36, 0.37))
+    _vehicle_part(vehicle, Vector3(1.35, 0.55, 0.05), Vector3(0.28, 0.9, 0.3), Color(0.34, 0.36, 0.37))
+    return vehicle
+
+func _animate_backhoe(delta: float) -> void:
+    if backhoe_boom == null:
+        return
+    var boom_target := -0.52 if active_machine == backhoe and backhoe_boom_axis < -0.1 else (0.28 if active_machine == backhoe and backhoe_boom_axis > 0.1 else 0.0)
+    var bucket_target := -0.48 if active_machine == backhoe and backhoe_bucket_axis > 0.1 else (0.42 if active_machine == backhoe and backhoe_bucket_axis < -0.1 else 0.0)
+    backhoe_boom.rotation.x = move_toward(backhoe_boom.rotation.x, boom_target, delta * 0.75)
+    backhoe_stick.rotation.x = move_toward(backhoe_stick.rotation.x, -boom_target * 0.72, delta * 0.85)
+    backhoe_bucket.rotation.x = move_toward(backhoe_bucket.rotation.x, bucket_target, delta * 1.0)
+
+func _backhoe_scoop() -> void:
+    if active_machine != backhoe:
+        mission_label.text = "Entre na RETROESCAVADEIRA para escavar"
+        return
+    if backhoe.global_position.distance_to(Vector3(16, 0, 14)) > 18.0:
+        mission_label.text = "Aproxime a retroescavadeira da pilha de terra"
+        return
+    if backhoe_load >= 6 or pile_remaining <= 0:
+        mission_label.text = "Caçamba cheia ou pilha vazia • descarregue a carga"
+        return
+    if backhoe_boom.rotation.x < -0.12:
+        mission_label.text = "Abaixe a lança traseira antes de recolher"
+        return
+    var amount := mini(2, mini(6 - backhoe_load, pile_remaining))
+    backhoe_load += amount
+    pile_remaining -= amount
+    backhoe_fill.visible = backhoe_load > 0
+    backhoe_fill.scale.y = 1.0 + float(backhoe_load) * 0.12
+    var ratio := float(pile_remaining) / 20.0
+    material_pile.scale.y = maxf(ratio, 0.04)
+    material_pile.position.y = 1.2 * material_pile.scale.y
+    material_pile.visible = pile_remaining > 0
+    _add_pile_surface_scar()
+    scoop_dust_emitter.restart()
+    scoop_dust_emitter.emitting = true
+    mission_label.text = "RETROESCAVADEIRA • Carga: %d/6 unidades" % backhoe_load
+
+func _backhoe_dump() -> void:
+    if active_machine != backhoe:
+        mission_label.text = "Entre na RETROESCAVADEIRA para descarregar"
+        return
+    if backhoe_load <= 0:
+        mission_label.text = "Caçamba traseira vazia"
+        return
+    if backhoe.global_position.distance_to(truck.global_position) > 11.0:
+        mission_label.text = "Aproxime a retroescavadeira do caminhão"
+        return
+    var accepted := truck.receive_material(backhoe_load)
+    backhoe_load -= accepted
+    backhoe_fill.visible = backhoe_load > 0
+    backhoe_fill.scale.y = 1.0 + float(backhoe_load) * 0.12
+    if accepted > 0:
+        machine_audio.play_load()
+    mission_label.text = "RETROESCAVADEIRA descarregou %d unidades • restante %d" % [accepted, backhoe_load]
