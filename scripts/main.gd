@@ -247,6 +247,8 @@ func _process(delta: float) -> void:
     else:
         active_machine.rotate_y(-turn * 1.15 * delta * (1.0 if drive >= 0.0 else -1.0))
         active_machine.translate(Vector3(0, 0, -drive * 7.0 * delta))
+    if active_machine == truck:
+        truck.animate_drive(drive, turn, delta)
     excavator.boom_input = arm_axis if active_machine == excavator else 0.0
     excavator.bucket_input = bucket_axis if active_machine == excavator else 0.0
     _update_camera(delta)
