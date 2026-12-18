@@ -1647,20 +1647,22 @@ func _build_machine_effects() -> void:
         machine_dust_emitters.append(dust)
 
 func _build_camera() -> void:
-    # Câmera inicial explícita: sem uma Camera3D ativa, o Android mostra apenas a cor de fundo.
-    follow_camera = Camera3D.new()
-    follow_camera.name = "FollowCamera"
+    # Reutiliza a câmera de segurança declarada na cena. Ela já está ativa
+    # antes do _ready(), evitando tela de fundo caso a inicialização demore.
+    follow_camera = get_node_or_null("StartupCamera") as Camera3D
+    if follow_camera == null:
+        follow_camera = Camera3D.new()
+        follow_camera.name = "StartupCamera"
+        add_child(follow_camera)
     follow_camera.fov = 68.0
     follow_camera.near = 0.1
     follow_camera.far = 260.0
-    add_child(follow_camera)
     if player != null:
         follow_camera.global_position = player.global_position + Vector3(0, 2.8, 5.2)
         follow_camera.look_at(player.global_position + Vector3(0, 1.35, 0), Vector3.UP)
     else:
-        follow_camera.position = Vector3(2.5, 3.0, 13.2)
+        follow_camera.global_position = Vector3(2.5, 3.0, 13.2)
         follow_camera.look_at(Vector3(2.5, 1.35, 8.0), Vector3.UP)
-    # Ativa depois de adicionar e posicionar a câmera.
     follow_camera.make_current()
 
 func _build_hud() -> void:
