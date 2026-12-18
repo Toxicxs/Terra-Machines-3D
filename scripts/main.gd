@@ -398,7 +398,7 @@ func _make_compacted_strip(start: Vector3, finish: Vector3, width: float, tint: 
 func _build_site_lighting() -> void:
     var light_positions := [Vector3(-27, 0, 7), Vector3(27, 0, -8), Vector3(4, 0, 29)]
     for i in range(light_positions.size()):
-        var base := light_positions[i]
+        var base: Vector3 = light_positions[i]
         _make_box("FloodlightPoleBase", base + Vector3(0, 0.35, 0), Vector3(0.9, 0.7, 0.9), Color(0.16, 0.18, 0.19))
         _make_box("FloodlightMast", base + Vector3(0, 4.0, 0), Vector3(0.22, 7.3, 0.22), Color(0.24, 0.27, 0.29))
         _make_box("FloodlightArm", base + Vector3(0, 7.45, -0.55), Vector3(0.2, 0.2, 1.35), Color(0.24, 0.27, 0.29))
@@ -1330,7 +1330,7 @@ func _leave_wet_patch() -> void:
     add_child(patch)
     wet_ground_marks.append(patch)
     while wet_ground_marks.size() > 36:
-        var oldest := wet_ground_marks.pop_front()
+        var oldest: Node3D = wet_ground_marks.pop_front()
         oldest.queue_free()
 
 func _process_player_walk(delta: float) -> void:
@@ -1463,7 +1463,7 @@ func _leave_blade_scrape() -> void:
     add_child(scrape)
     blade_scrape_marks.append(scrape)
     while blade_scrape_marks.size() > 48:
-        var oldest := blade_scrape_marks.pop_front()
+        var oldest: Node3D = blade_scrape_marks.pop_front()
         oldest.queue_free()
 
 func _animate_dozer_tracks(drive: float, delta: float) -> void:
@@ -1491,7 +1491,7 @@ func _leave_tracks() -> void:
         add_child(mark)
         track_marks.append(mark)
     while track_marks.size() > 160:
-        var oldest := track_marks.pop_front()
+        var oldest: Node3D = track_marks.pop_front()
         oldest.queue_free()
 
 func _select_machine(index: int) -> void:
@@ -1594,7 +1594,7 @@ func _add_pile_surface_scar() -> void:
     for existing_mark in pile_scoop_marks:
         existing_mark.position.y = pile_top + 0.035
     while pile_scoop_marks.size() > 20:
-        var oldest := pile_scoop_marks.pop_front()
+        var oldest: Node3D = pile_scoop_marks.pop_front()
         oldest.queue_free()
 
 func _add_excavation_footprint() -> void:
@@ -1643,7 +1643,7 @@ func _add_excavation_footprint() -> void:
 
     # Mantém apenas os detalhes mais recentes para controlar o custo no Android.
     while excavation_marks.size() > 72:
-        var oldest := excavation_marks.pop_front()
+        var oldest: Node3D = excavation_marks.pop_front()
         oldest.queue_free()
 
 func _unload_truck_cargo() -> void:
