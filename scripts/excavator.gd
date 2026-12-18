@@ -66,7 +66,10 @@ func scoop() -> bool:
         return true
     return false
 
-func unload() -> int:
-    var amount := material_units
-    material_units = 0
+func unload_amount(requested: int) -> int:
+    var amount := mini(maxi(requested, 0), material_units)
+    material_units -= amount
     return amount
+
+func unload() -> int:
+    return unload_amount(material_units)
