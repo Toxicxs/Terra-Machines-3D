@@ -406,6 +406,61 @@ func _build_industrial_props() -> void:
         cone.material_override = cone_mat
         add_child(cone)
 
+
+    # Faixas refletivas nos cones para leitura melhor à distância.
+    for cone_index in range(3):
+        var cone_x := -22.0 + float(cone_index) * 2.0
+        for band_index in range(2):
+            var reflective_band := MeshInstance3D.new()
+            var band_mesh := TorusMesh.new()
+            band_mesh.inner_radius = 0.205 - float(band_index) * 0.035
+            band_mesh.outer_radius = 0.245 - float(band_index) * 0.035
+            reflective_band.mesh = band_mesh
+            reflective_band.position = Vector3(cone_x, 0.42 + float(band_index) * 0.19, -20.0)
+            var band_mat := StandardMaterial3D.new()
+            band_mat.albedo_color = Color(0.94, 0.91, 0.76)
+            band_mat.roughness = 0.7
+            band_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+            reflective_band.material_override = band_mat
+            add_child(reflective_band)
+
+    # Área de armazenamento: pallets, caixas de ferramentas e materiais.
+    var pallet_positions := [Vector3(-17.0, 0.0, -28.0), Vector3(-13.5, 0.0, -28.0)]
+    for pallet_pos in pallet_positions:
+        var pallet_base := _make_box("StoragePalletBase", pallet_pos + Vector3(0, 0.12, 0),
+            Vector3(2.0, 0.22, 1.35), Color(0.42, 0.25, 0.12))
+        for slat in range(4):
+            _make_box("PalletTopSlat",
+                pallet_pos + Vector3(-0.72 + float(slat) * 0.48, 0.27, 0),
+                Vector3(0.12, 0.10, 1.28), Color(0.56, 0.36, 0.19))
+        var crate := _make_box("ToolStorageCrate", pallet_pos + Vector3(0, 0.78, 0),
+            Vector3(1.25, 0.82, 0.95), Color(0.25, 0.34, 0.36))
+        crate.name = "IndustrialToolCrate"
+        _make_box("CrateLid", pallet_pos + Vector3(0, 1.21, 0),
+            Vector3(1.31, 0.08, 1.01), Color(0.42, 0.46, 0.45))
+        for latch_side in [-1.0, 1.0]:
+            _make_box("CrateLatch",
+                pallet_pos + Vector3(latch_side * 0.48, 0.78, -0.49),
+                Vector3(0.12, 0.20, 0.035), Color(0.72, 0.58, 0.25))
+
+    # Pilha organizada de tubos de obra junto à área de armazenamento.
+    for pipe_index in range(3):
+        var pipe := MeshInstance3D.new()
+        var pipe_mesh := CylinderMesh.new()
+        pipe_mesh.top_radius = 0.16
+        pipe_mesh.bottom_radius = 0.16
+        pipe_mesh.height = 2.4
+        pipe.mesh = pipe_mesh
+        pipe.rotation_degrees.z = 90
+        pipe.position = Vector3(-17.0, 0.48 + float(pipe_index) * 0.34, -25.4)
+        var pipe_mat := StandardMaterial3D.new()
+        pipe_mat.albedo_color = Color(0.34, 0.40, 0.43)
+        pipe_mat.metallic = 0.35
+        pipe_mat.roughness = 0.62
+        pipe_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        pipe.material_override = pipe_mat
+        add_child(pipe)
+
 func _build_ground_surface_details() -> void:
     # Manchas achatadas de solo revolvido, posicionadas fora das rotas principais.
     var patch_positions := [
