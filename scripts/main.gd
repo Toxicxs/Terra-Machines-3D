@@ -19,6 +19,8 @@ var follow_camera: Camera3D
 var machine_mode := 0
 var track_timer := 0.0
 var track_marks: Array[MeshInstance3D] = []
+var material_pile: MeshInstance3D
+var pile_remaining := 20
 
 func _ready() -> void:
     _build_world()
@@ -63,11 +65,11 @@ func _build_world() -> void:
     add_child(floor_body)
     _make_box("Workshop", Vector3(0, 2.5, -24), Vector3(24, 5, 12), Color(0.22,0.25,0.28))
     _make_box("FuelTank", Vector3(-17, 1.8, -8), Vector3(4, 3.6, 4), Color(0.85,0.55,0.12))
-    _make_box("MaterialPile", Vector3(16, 1.2, 14), Vector3(12, 2.4, 9), Color(0.48,0.36,0.23))
+    material_pile = _make_box("MaterialPile", Vector3(16, 1.2, 14), Vector3(12, 2.4, 9), Color(0.48,0.36,0.23))
     for i in range(8):
         _make_box("RoadBarrier", Vector3(-12 + i * 3.4, 0.55, 5), Vector3(2.5, 1.1, 0.45), Color(0.9,0.72,0.18))
 
-func _make_box(label: String, pos: Vector3, size: Vector3, tint: Color) -> void:
+func _make_box(label: String, pos: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
     var mesh_instance := MeshInstance3D.new()
     var mesh := BoxMesh.new()
     mesh.size = size
@@ -79,6 +81,7 @@ func _make_box(label: String, pos: Vector3, size: Vector3, tint: Color) -> void:
     mesh_instance.material_override = mat
     mesh_instance.name = label
     add_child(mesh_instance)
+    return mesh_instance
 
 func _build_vehicle() -> void:
     machine = VehicleScript.new()
@@ -308,8 +311,16 @@ func _scoop_material() -> void:
     if excavator.global_position.distance_to(Vector3(16, 0, 14)) > 12.0:
         mission_label.text = "Aproxime a escavadeira da pilha de terra"
         return
+    if pile_remaining <= 0:
+        mission_label.text = "A pilha de material acabou. Continue com a carga disponível."
+        return
     if excavator.scoop():
-        mission_label.text = "MATERIAL RECOLHIDO • %d/%d" % [excavator.material_units, excavator.max_material]
+        pile_remaining -= 1
+        var remaining_ratio := float(pile_remaining) / 20.0
+        material_pile.scale.y = maxf(remaining_ratio, 0.04)
+        material_pile.position.y = 1.2 * material_pile.scale.y
+        material_pile.visible = pile_remaining > 0
+        mission_label.text = "MATERIAL RECOLHIDO • Pilha restante: %d/20" % pile_remaining
     else:
         mission_label.text = "Abaixe a lança e feche a caçamba para recolher"
 
