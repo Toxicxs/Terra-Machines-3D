@@ -4,6 +4,7 @@ class VirtualJoystick extends Control:
     signal value_changed(value: Vector2)
     var knob := Vector2.ZERO
     var active := false
+    var active_touch := -1
     const RADIUS := 70.0
 
     func _ready() -> void:
@@ -17,14 +18,18 @@ class VirtualJoystick extends Control:
 
     func _gui_input(event: InputEvent) -> void:
         if event is InputEventScreenTouch:
-            active = event.pressed
-            if active:
+            if event.pressed and not active:
+                active = true
+                active_touch = event.index
                 _update_stick(event.position)
-            else:
+            elif not event.pressed and active and event.index == active_touch:
+                active = false
+                active_touch = -1
                 knob = Vector2.ZERO
                 value_changed.emit(Vector2.ZERO)
                 queue_redraw()
-        elif event is InputEventScreenDrag and active:
+                accept_event()
+        elif event is InputEventScreenDrag and active and event.index == active_touch:
             _update_stick(event.position)
         elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
             active = event.pressed
@@ -55,6 +60,34 @@ class VirtualJoystick extends Control:
         draw_arc(center + knob, 28.0, 0.0, TAU, 32, Color.WHITE, 2.0)
 
 
+class CameraDragArea extends Control:
+    signal dragged(delta: Vector2)
+    var active_touch := -1
+    var mouse_active := false
+
+    func _ready() -> void:
+        mouse_filter = Control.MOUSE_FILTER_STOP
+
+    func _gui_input(event: InputEvent) -> void:
+        if event is InputEventScreenTouch:
+            if event.pressed and active_touch == -1:
+                active_touch = event.index
+                accept_event()
+            elif not event.pressed and event.index == active_touch:
+                active_touch = -1
+                accept_event()
+        elif event is InputEventScreenDrag and event.index == active_touch:
+            dragged.emit(event.relative)
+            accept_event()
+        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+            mouse_active = event.pressed
+            if mouse_active:
+                accept_event()
+        elif event is InputEventMouseMotion and mouse_active:
+            dragged.emit(event.relative)
+            accept_event()
+
+
 const VehicleScript = preload("res://scripts/vehicle.gd")
 const WorldUpgradeScript = preload("res://scripts/world_upgrade.gd")
 const ExcavatorScript = preload("res://scripts/excavator.gd")
@@ -79,6 +112,9 @@ var smoothed_aux_drive := 0.0
 var smoothed_aux_turn := 0.0
 var active_machine: Node3D
 var follow_camera: Camera3D
+var camera_yaw := 0.0
+var camera_pitch := -0.28
+var camera_drag_area: Control
 var machine_mode := 0
 var track_timer := 0.0
 var track_marks: Array[MeshInstance3D] = []
@@ -1677,6 +1713,25 @@ func _build_hud() -> void:
     root.process_mode = Node.PROCESS_MODE_ALWAYS
     hud.add_child(root)
 
+    # Metade direita da tela fica livre para arrastar a câmera.
+    # Os botões/HUD criados depois permanecem acima desta área.
+    var camera_pad := CameraDragArea.new()
+    camera_pad.name = "CameraDragArea"
+    camera_pad.anchor_left = 0.5
+    camera_pad.anchor_top = 0.0
+    camera_pad.anchor_right = 1.0
+    camera_pad.anchor_bottom = 1.0
+    camera_pad.offset_left = 0
+    camera_pad.offset_top = 0
+    camera_pad.offset_right = 0
+    camera_pad.offset_bottom = 0
+    camera_pad.dragged.connect(func(delta: Vector2):
+        camera_yaw -= delta.x * 0.008
+        camera_pitch = clampf(camera_pitch - delta.y * 0.006, -1.05, 0.12)
+    )
+    root.add_child(camera_pad)
+    camera_drag_area = camera_pad
+
     var top_panel := PanelContainer.new()
     top_panel.anchor_left = 0.0
     top_panel.anchor_top = 0.0
@@ -2431,15 +2486,19 @@ func _update_camera(delta: float) -> void:
         return
     var target: Vector3
     var desired: Vector3
+    var distance := 5.2
     if on_foot and player != null:
         target = player.global_position + Vector3(0, 1.35, 0)
-        desired = player.global_position + player.global_transform.basis.z * 5.2 + Vector3(0, 2.8, 0)
     elif active_machine != null:
         target = active_machine.global_position + Vector3(0, 1.4, 0)
-        desired = active_machine.global_position + active_machine.global_transform.basis.z * 10.0 + Vector3(0, 6.5, 0)
+        distance = 10.0
     else:
         return
-    follow_camera.global_position = follow_camera.global_position.lerp(desired, clampf(delta * 5.0, 0.0, 1.0))
+    var horizontal := cos(camera_pitch) * distance
+    var orbit := Vector3(sin(camera_yaw) * horizontal, -sin(camera_pitch) * distance, cos(camera_yaw) * horizontal)
+    desired = target + orbit
+    var blend := clampf(delta * 5.0, 0.0, 1.0)
+    follow_camera.global_position = follow_camera.global_position.lerp(desired, blend)
     follow_camera.look_at(target, Vector3.UP)
 
 
