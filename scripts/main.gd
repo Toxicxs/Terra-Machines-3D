@@ -71,6 +71,50 @@ func _build_world() -> void:
     _make_box("DeliveryMarker", Vector3(-14, 0.12, -17), Vector3(0.35, 0.12, 8), Color(0.95, 0.82, 0.25))
     for i in range(8):
         _make_box("RoadBarrier", Vector3(-12 + i * 3.4, 0.55, 5), Vector3(2.5, 1.1, 0.45), Color(0.9,0.72,0.18))
+    _build_terrain_details()
+    _build_site_lighting()
+
+func _build_terrain_details() -> void:
+    var mound_positions := [
+        Vector3(-34, 0.0, -18), Vector3(-29, 0.0, -13), Vector3(-36, 0.0, 12),
+        Vector3(-31, 0.0, 19), Vector3(31, 0.0, -22), Vector3(36, 0.0, -15),
+        Vector3(33, 0.0, 18), Vector3(27, 0.0, 25), Vector3(-22, 0.0, 32),
+        Vector3(-12, 0.0, 36), Vector3(8, 0.0, 34), Vector3(21, 0.0, 31)
+    ]
+    for i in range(mound_positions.size()):
+        var mound := MeshInstance3D.new()
+        var mound_mesh := SphereMesh.new()
+        mound_mesh.radius = 1.0
+        mound_mesh.height = 2.0
+        mound.mesh = mound_mesh
+        var width := 2.2 + float((i * 7) % 5) * 0.45
+        var height := 0.18 + float((i * 3) % 4) * 0.09
+        mound.scale = Vector3(width, height, width * 0.72)
+        mound.position = mound_positions[i] + Vector3(0, -0.06, 0)
+        var soil_detail := StandardMaterial3D.new()
+        soil_detail.albedo_color = Color(0.34 + float(i % 3) * 0.025, 0.255 + float(i % 2) * 0.025, 0.17)
+        soil_detail.roughness = 1.0
+        mound.material_override = soil_detail
+        add_child(mound)
+
+func _build_site_lighting() -> void:
+    var light_positions := [Vector3(-27, 0, 7), Vector3(27, 0, -8), Vector3(4, 0, 29)]
+    for i in range(light_positions.size()):
+        var base := light_positions[i]
+        _make_box("FloodlightPoleBase", base + Vector3(0, 0.35, 0), Vector3(0.9, 0.7, 0.9), Color(0.16, 0.18, 0.19))
+        _make_box("FloodlightMast", base + Vector3(0, 4.0, 0), Vector3(0.22, 7.3, 0.22), Color(0.24, 0.27, 0.29))
+        _make_box("FloodlightArm", base + Vector3(0, 7.45, -0.55), Vector3(0.2, 0.2, 1.35), Color(0.24, 0.27, 0.29))
+        _make_box("FloodlightHousing", base + Vector3(0, 7.35, -1.12), Vector3(1.15, 0.48, 0.22), Color(0.12, 0.14, 0.16))
+        var lamp := SpotLight3D.new()
+        lamp.name = "ConstructionFloodlight"
+        lamp.position = base + Vector3(0, 7.2, -1.2)
+        lamp.rotation_degrees.x = -55.0
+        lamp.light_color = Color(1.0, 0.86, 0.68)
+        lamp.light_energy = 1.6
+        lamp.spot_range = 24.0
+        lamp.spot_angle = 52.0
+        lamp.shadow_enabled = false
+        add_child(lamp)
 
 func _make_box(label: String, pos: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
     var mesh_instance := MeshInstance3D.new()
