@@ -14,6 +14,9 @@ var bucket_angle := 0.0
 var bucket_load_visual: MeshInstance3D
 var load_tween: Tween
 var track_rollers: Array[MeshInstance3D] = []
+var track_roller_rest_heights: Array[float] = []
+var suspension_time := 0.0
+var suspension_strength := 0.0
 var cab_pivot: Node3D
 var cab_turn_input := 0.0
 var boom_piston_bodies: Array[MeshInstance3D] = []
@@ -76,6 +79,7 @@ func _build_body() -> void:
             roller.material_override = roller_mat
             add_child(roller)
             track_rollers.append(roller)
+            track_roller_rest_heights.append(roller.position.y)
     _build_track_links()
     _build_track_guards()
     _build_upper_deck()
@@ -481,8 +485,13 @@ func _update_hose(segments: Array[MeshInstance3D], offset: int, count: int, star
 
 func animate_drive(throttle_input: float, delta: float) -> void:
     var rotation_amount := -throttle_input * 5.0 * delta
-    for roller in track_rollers:
+    for i in range(track_rollers.size()):
+        var roller := track_rollers[i]
         roller.rotate_object_local(Vector3.RIGHT, rotation_amount)
+        var phase := suspension_time + float(i) * 0.7
+        roller.position.y = track_roller_rest_heights[i] + sin(phase) * suspension_strength * 0.035
+    suspension_strength = move_toward(suspension_strength, absf(throttle_input), delta * 2.0)
+    suspension_time += delta * (2.0 + absf(throttle_input) * 7.0)
 
 func _process(delta: float) -> void:
     cab_pivot.rotation.y += cab_turn_input * delta * 0.85
