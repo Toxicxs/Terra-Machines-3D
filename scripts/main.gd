@@ -754,37 +754,47 @@ func _add_excavation_footprint() -> void:
     if excavator == null:
         return
     var bucket_world := excavator.bucket_pivot.global_position
+    var side := excavator.global_transform.basis.x.normalized()
+    var forward := -excavator.global_transform.basis.z.normalized()
+
+    # Mancha central achatada que representa a área recém-revolvida.
     var footprint := MeshInstance3D.new()
     footprint.name = "ExcavationFootprint"
     var footprint_mesh := SphereMesh.new()
-    footprint_mesh.radius = 0.72
+    footprint_mesh.radius = 0.82
     footprint_mesh.height = 0.12
     footprint.mesh = footprint_mesh
     footprint.scale = Vector3(1.0, 0.12, 0.72)
-    footprint.position = Vector3(bucket_world.x, 0.018, bucket_world.z)
+    footprint.position = Vector3(bucket_world.x, 0.022, bucket_world.z)
+    footprint.rotation.y = excavator.global_rotation.y
     var soil_material := StandardMaterial3D.new()
-    soil_material.albedo_color = Color(0.22, 0.155, 0.095, 0.94)
+    soil_material.albedo_color = Color(0.22, 0.155, 0.095, 0.96)
     soil_material.roughness = 1.0
     footprint.material_override = soil_material
     add_child(footprint)
     excavation_marks.append(footprint)
-    # Pequenos torrões soltos ao redor da área recém-escavada.
-    for clump_index in range(3):
+
+    # Dois sulcos laterais e pequenos torrões acompanham a orientação da máquina.
+    for clump_index in range(4):
+        var offset := side * ((float(clump_index % 2) - 0.5) * 0.92)
+        var depth_offset := forward * (0.28 + float(clump_index / 2) * 0.34)
         var clump := MeshInstance3D.new()
         clump.name = "LooseSoilClump"
         var clump_mesh := SphereMesh.new()
-        clump_mesh.radius = 0.16
-        clump_mesh.height = 0.12
+        clump_mesh.radius = 0.18 if clump_index < 2 else 0.13
+        clump_mesh.height = 0.14
         clump.mesh = clump_mesh
-        var side_offset := (float(clump_index) - 1.0) * 0.48
-        clump.position = Vector3(bucket_world.x + side_offset, 0.075, bucket_world.z + 0.42 + float(clump_index % 2) * 0.22)
-        clump.scale = Vector3(1.0, 0.55, 0.8)
+        clump.position = Vector3(bucket_world.x + offset.x + depth_offset.x, 0.075, bucket_world.z + offset.z + depth_offset.z)
+        clump.scale = Vector3(1.0, 0.5, 0.78)
+        clump.rotation.y = excavator.global_rotation.y + float(clump_index) * 0.42
         var clump_material := StandardMaterial3D.new()
-        clump_material.albedo_color = Color(0.42, 0.29, 0.17)
+        clump_material.albedo_color = Color(0.39 + float(clump_index % 2) * 0.045, 0.27, 0.155)
         clump_material.roughness = 1.0
         clump.material_override = clump_material
         add_child(clump)
         excavation_marks.append(clump)
+
+    # Mantém apenas os detalhes mais recentes para controlar o custo no Android.
     while excavation_marks.size() > 72:
         var oldest := excavation_marks.pop_front()
         oldest.queue_free()
