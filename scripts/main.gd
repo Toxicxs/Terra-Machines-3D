@@ -535,6 +535,57 @@ func _build_industrial_props() -> void:
     _make_box("CabinetHandle", Vector3(23.31, 1.0, -28.56),
         Vector3(0.055, 0.28, 0.045), Color(0.82, 0.69, 0.32))
 
+
+    # Carretéis de cabos elétricos usados na instalação do canteiro.
+    for reel_index in range(2):
+        var reel_x := -23.5 + float(reel_index) * 3.0
+        var reel_center := Vector3(reel_x, 0.66, -27.4)
+        var cable_core := MeshInstance3D.new()
+        var core_mesh := CylinderMesh.new()
+        core_mesh.top_radius = 0.39
+        core_mesh.bottom_radius = 0.39
+        core_mesh.height = 0.88
+        cable_core.mesh = core_mesh
+        cable_core.position = reel_center
+        cable_core.rotation_degrees.x = 90.0
+        var core_mat := StandardMaterial3D.new()
+        core_mat.albedo_color = Color(0.25, 0.20, 0.14)
+        core_mat.roughness = 0.95
+        core_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        cable_core.material_override = core_mat
+        add_child(cable_core)
+
+        for side in [-1.0, 1.0]:
+            var flange := MeshInstance3D.new()
+            var flange_mesh := CylinderMesh.new()
+            flange_mesh.top_radius = 0.62
+            flange_mesh.bottom_radius = 0.62
+            flange_mesh.height = 0.13
+            flange.mesh = flange_mesh
+            flange.position = reel_center + Vector3(0, 0, side * 0.48)
+            flange.rotation_degrees.x = 90.0
+            var flange_mat := StandardMaterial3D.new()
+            flange_mat.albedo_color = Color(0.48, 0.30, 0.16)
+            flange_mat.roughness = 0.9
+            flange_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+            flange.material_override = flange_mat
+            add_child(flange)
+
+        for coil_index in range(4):
+            var coil := MeshInstance3D.new()
+            var coil_mesh := TorusMesh.new()
+            coil_mesh.inner_radius = 0.39
+            coil_mesh.outer_radius = 0.47
+            coil.mesh = coil_mesh
+            coil.position = reel_center + Vector3(0, 0, -0.30 + float(coil_index) * 0.20)
+            coil.rotation_degrees.x = 90.0
+            var coil_mat := StandardMaterial3D.new()
+            coil_mat.albedo_color = Color(0.12, 0.14, 0.15)
+            coil_mat.roughness = 0.88
+            coil_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+            coil.material_override = coil_mat
+            add_child(coil)
+
 func _build_ground_surface_details() -> void:
     # Manchas achatadas de solo revolvido, posicionadas fora das rotas principais.
     var patch_positions := [
