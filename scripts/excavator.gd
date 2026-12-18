@@ -9,6 +9,8 @@ var bucket_input := 0.0
 var material_units := 0
 var max_material := 5
 var bucket_angle := 0.0
+var bucket_load_visual: MeshInstance3D
+var load_tween: Tween
 
 func _ready() -> void:
     _build_body()
@@ -52,6 +54,19 @@ func _build_arm() -> void:
     arm_pivot.add_child(bucket_pivot)
     _box(bucket_pivot, Vector3(0,-0.28,0.35), Vector3(0.95,0.45,0.85), Color(0.28,0.3,0.31))
     _box(bucket_pivot, Vector3(0,-0.55,0.72), Vector3(0.95,0.16,0.35), Color(0.2,0.22,0.23))
+    bucket_load_visual = MeshInstance3D.new()
+    var load_mesh := SphereMesh.new()
+    load_mesh.radius = 0.34
+    load_mesh.height = 0.28
+    bucket_load_visual.mesh = load_mesh
+    bucket_load_visual.position = Vector3(0, -0.2, 0.38)
+    var load_material := StandardMaterial3D.new()
+    load_material.albedo_color = Color(0.43, 0.29, 0.16)
+    load_material.roughness = 1.0
+    bucket_load_visual.material_override = load_material
+    bucket_load_visual.visible = false
+    bucket_load_visual.scale = Vector3(1.0, 0.01, 1.0)
+    bucket_pivot.add_child(bucket_load_visual)
 
 func _process(delta: float) -> void:
     boom_pivot.rotation.x = clampf(boom_pivot.rotation.x + boom_input * delta * 0.65, -0.65, 0.55)
@@ -63,13 +78,28 @@ func scoop() -> bool:
         return false
     if boom_pivot.rotation.x > 0.12 and bucket_angle > 0.25:
         material_units += 1
+        _update_bucket_load_visual()
         return true
     return false
 
 func unload_amount(requested: int) -> int:
     var amount := mini(maxi(requested, 0), material_units)
     material_units -= amount
+    _update_bucket_load_visual()
     return amount
 
 func unload() -> int:
     return unload_amount(material_units)
+
+func _update_bucket_load_visual() -> void:
+    if bucket_load_visual == null:
+        return
+    bucket_load_visual.visible = material_units > 0
+    var ratio := float(material_units) / float(max_material)
+    var target_scale := Vector3(0.35 + ratio * 0.65, maxf(ratio, 0.01), 0.35 + ratio * 0.65)
+    if load_tween != null and load_tween.is_running():
+        load_tween.kill()
+    load_tween = create_tween()
+    load_tween.set_trans(Tween.TRANS_BACK)
+    load_tween.set_ease(Tween.EASE_OUT)
+    load_tween.tween_property(bucket_load_visual, "scale", target_scale, 0.22)
