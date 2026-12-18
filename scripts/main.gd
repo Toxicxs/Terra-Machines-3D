@@ -14,11 +14,15 @@ var excavator: ExcavatorRig
 var truck: MaterialTruck
 var arm_axis := 0.0
 var bucket_axis := 0.0
+var active_machine: Node3D
+var follow_camera: Camera3D
+var machine_mode := 0
 
 func _ready() -> void:
     _build_world()
     _build_vehicle()
     _build_equipment()
+    active_machine = machine
     _build_camera()
     _build_hud()
 
@@ -116,12 +120,11 @@ func _build_equipment() -> void:
     add_child(truck)
 
 func _build_camera() -> void:
-    var camera := Camera3D.new()
-    camera.name = "FollowCamera"
-    camera.position = Vector3(0, 6.5, 10)
-    camera.rotation_degrees = Vector3(-24, 0, 0)
-    machine.add_child(camera)
-    camera.current = true
+    follow_camera = Camera3D.new()
+    follow_camera.name = "FollowCamera"
+    add_child(follow_camera)
+    follow_camera.current = true
+    _update_camera(0.0)
 
 func _build_hud() -> void:
     hud = CanvasLayer.new()
@@ -150,6 +153,24 @@ func _build_hud() -> void:
     _add_control_button("LANÇA ▼", Vector2(20, -92), "arm_lower")
     _add_control_button("CAÇAMBA +", Vector2(112, -150), "bucket_curl")
     _add_control_button("CAÇAMBA -", Vector2(112, -92), "bucket_open")
+    var dozer_select := Button.new()
+    dozer_select.text = "TRATOR"
+    dozer_select.position = Vector2(20, 245)
+    dozer_select.custom_minimum_size = Vector2(100, 42)
+    dozer_select.pressed.connect(func(): _select_machine(0))
+    hud.add_child(dozer_select)
+    var excavator_select := Button.new()
+    excavator_select.text = "ESCAVADEIRA"
+    excavator_select.position = Vector2(130, 245)
+    excavator_select.custom_minimum_size = Vector2(130, 42)
+    excavator_select.pressed.connect(func(): _select_machine(1))
+    hud.add_child(excavator_select)
+    var truck_select := Button.new()
+    truck_select.text = "CAMINHÃO"
+    truck_select.position = Vector2(270, 245)
+    truck_select.custom_minimum_size = Vector2(110, 42)
+    truck_select.pressed.connect(func(): _select_machine(2))
+    hud.add_child(truck_select)
     var scoop_button := Button.new()
     scoop_button.text = "RECOLHER MATERIAL"
     scoop_button.position = Vector2(20, 180)
@@ -192,30 +213,78 @@ func _set_action(action: String, pressed: bool) -> void:
         "bucket_curl": bucket_axis = 1.0 if pressed else 0.0
         "bucket_open": bucket_axis = -1.0 if pressed else 0.0
 
-func _process(_delta: float) -> void:
-    if machine == null:
+func _process(delta: float) -> void:
+    if active_machine == null:
         return
-    var keyboard_throttle := Input.get_axis("reverse", "accelerate")
-    var keyboard_steer := Input.get_axis("steer_left", "steer_right")
-    machine.throttle = throttle_value if absf(throttle_value) > 0.01 else keyboard_throttle
-    machine.steering = steering_value if absf(steering_value) > 0.01 else keyboard_steer
-    if excavator != null:
-        excavator.boom_input = arm_axis
-        excavator.bucket_input = bucket_axis
-    status_label.text = "Trator: %d km/h | Escavadeira: %d/%d | Caminhão: %d/%d" % [int(machine.velocity.length() * 2.2), excavator.material_units, excavator.max_material, truck.load_units, truck.capacity]
-    if machine.global_position.distance_to(Vector3(16, 0, 14)) < 8.0:
-        mission_label.text = "MISSÃO 01 • Área de materiais alcançada!"
+    var key_throttle := 0.0
+    var key_steer := 0.0
+    if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+        key_throttle += 1.0
+    if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+        key_throttle -= 1.0
+    if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+        key_steer -= 1.0
+    if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+        key_steer += 1.0
+    var drive := throttle_value if absf(throttle_value) > 0.01 else key_throttle
+    var turn := steering_value if absf(steering_value) > 0.01 else key_steer
+    if active_machine == machine:
+        machine.throttle = drive
+        machine.steering = turn
     else:
-        mission_label.text = "MISSÃO 01 • Dirija até a pilha de materiais"
+        active_machine.rotate_y(-turn * 1.15 * delta * (1.0 if drive >= 0.0 else -1.0))
+        active_machine.translate(Vector3(0, 0, -drive * 7.0 * delta))
+    excavator.boom_input = arm_axis if active_machine == excavator else 0.0
+    excavator.bucket_input = bucket_axis if active_machine == excavator else 0.0
+    _update_camera(delta)
+    var active_name := ["TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO"][machine_mode]
+    status_label.text = "%s | Escavadeira: %d/%d | Caminhão: %d/%d" % [active_name, excavator.material_units, excavator.max_material, truck.load_units, truck.capacity]
+    if delivered > 0:
+        mission_label.text = "MATERIAL ENTREGUE: %d unidades • Continue a operação" % delivered
+    elif excavator.material_units > 0:
+        mission_label.text = "CARGA NA CAÇAMBA: %d/%d • Leve ao caminhão" % [excavator.material_units, excavator.max_material]
+    else:
+        mission_label.text = "MISSÃO 01 • Recolha material e abasteça o caminhão"
+
+func _select_machine(index: int) -> void:
+    machine_mode = clampi(index, 0, 2)
+    match machine_mode:
+        0:
+            active_machine = machine
+            mission_label.text = "TRATOR SELECIONADO • Prepare-se para nivelar o terreno"
+        1:
+            active_machine = excavator
+            mission_label.text = "ESCAVADEIRA SELECIONADA • Use os controles da lança"
+        2:
+            active_machine = truck
+            mission_label.text = "CAMINHÃO SELECIONADO • Dirija até a área de carga"
+    _update_camera(0.0)
+
+func _update_camera(delta: float) -> void:
+    if follow_camera == null or active_machine == null:
+        return
+    var target := active_machine.global_position + Vector3(0, 1.4, 0)
+    var desired := active_machine.global_position + active_machine.global_transform.basis.z * 10.0 + Vector3(0, 6.5, 0)
+    follow_camera.global_position = follow_camera.global_position.lerp(desired, clampf(delta * 5.0, 0.0, 1.0))
+    follow_camera.look_at(target, Vector3.UP)
 
 
 func _scoop_material() -> void:
+    if active_machine != excavator:
+        mission_label.text = "Selecione a ESCAVADEIRA para recolher material"
+        return
+    if excavator.global_position.distance_to(Vector3(16, 0, 14)) > 12.0:
+        mission_label.text = "Aproxime a escavadeira da pilha de terra"
+        return
     if excavator.scoop():
         mission_label.text = "MATERIAL RECOLHIDO • %d/%d" % [excavator.material_units, excavator.max_material]
     else:
         mission_label.text = "Abaixe a lança e feche a caçamba para recolher"
 
 func _unload_material() -> void:
+    if active_machine != excavator:
+        mission_label.text = "Selecione a ESCAVADEIRA para descarregar"
+        return
     if excavator.global_position.distance_to(truck.global_position) > 12.0:
         mission_label.text = "Aproxime a escavadeira do caminhão para descarregar"
         return
