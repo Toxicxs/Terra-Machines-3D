@@ -1394,8 +1394,9 @@ func _process_player_walk(delta: float) -> void:
     var movement := player.global_transform.basis.x * direction_input.x - player.global_transform.basis.z * direction_input.y
     if movement.length() > 0.05:
         movement = movement.normalized()
-        player.velocity.x = movement.x * 4.2
-        player.velocity.z = movement.z * 4.2
+        var walk_speed := 4.2 * clampf(direction_input.length(), 0.0, 1.0)
+        player.velocity.x = movement.x * walk_speed
+        player.velocity.z = movement.z * walk_speed
         player.rotation.y = lerp_angle(player.rotation.y, atan2(-movement.x, -movement.z), delta * 8.0)
     else:
         player.velocity.x = move_toward(player.velocity.x, 0.0, delta * 12.0)
