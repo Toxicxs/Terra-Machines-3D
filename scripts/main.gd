@@ -1646,11 +1646,12 @@ func _build_camera() -> void:
     # Câmera inicial explícita: sem uma Camera3D ativa, o Android mostra apenas a cor de fundo.
     follow_camera = Camera3D.new()
     follow_camera.name = "FollowCamera"
-    follow_camera.current = true
     follow_camera.fov = 68.0
     follow_camera.near = 0.1
     follow_camera.far = 260.0
     add_child(follow_camera)
+    # Ativa a câmera somente depois de entrar na árvore de cena.
+    follow_camera.make_current()
     if player != null:
         follow_camera.global_position = player.global_position + Vector3(0, 2.8, 5.2)
         follow_camera.look_at(player.global_position + Vector3(0, 1.35, 0), Vector3.UP)
