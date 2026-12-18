@@ -614,6 +614,89 @@ func _vehicle_part(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> 
     parent.add_child(part)
     return part
 
+func _decorate_heavy_vehicle(vehicle: Node3D, width: float, length: float, cab_height: float = 2.0) -> void:
+    if vehicle == null:
+        return
+    var dark_metal := StandardMaterial3D.new()
+    dark_metal.albedo_color = Color(0.075, 0.09, 0.10)
+    dark_metal.metallic = 0.42
+    dark_metal.roughness = 0.52
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color(0.075, 0.20, 0.27, 0.68)
+    glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    glass.metallic = 0.18
+    glass.roughness = 0.22
+    var lamp := StandardMaterial3D.new()
+    lamp.albedo_color = Color(1.0, 0.82, 0.42)
+    lamp.emission_enabled = true
+    lamp.emission = Color(0.55, 0.32, 0.10)
+    var red_lamp := StandardMaterial3D.new()
+    red_lamp.albedo_color = Color(0.72, 0.055, 0.025)
+    red_lamp.emission_enabled = true
+    red_lamp.emission = Color(0.22, 0.015, 0.008)
+    var silver := StandardMaterial3D.new()
+    silver.albedo_color = Color(0.48, 0.52, 0.54)
+    silver.metallic = 0.72
+    silver.roughness = 0.34
+
+    # Grade frontal com aletas, faróis protegidos e para-choque.
+    _vehicle_part(vehicle, Vector3(0, 0.78, -length * 0.51), Vector3(width * 0.42, 0.38, 0.10), Color(0.16, 0.18, 0.19))
+    for i in range(5):
+        _vehicle_part(vehicle, Vector3((float(i) - 2.0) * width * 0.075, 0.78, -length * 0.54), Vector3(0.035, 0.24, 0.025), Color(0.43, 0.46, 0.47))
+    for side in [-1.0, 1.0]:
+        var headlight := MeshInstance3D.new()
+        var head_mesh := BoxMesh.new()
+        head_mesh.size = Vector3(0.24, 0.17, 0.10)
+        headlight.mesh = head_mesh
+        headlight.position = Vector3(side * width * 0.37, 1.02, -length * 0.52)
+        headlight.material_override = lamp
+        vehicle.add_child(headlight)
+        var tail := MeshInstance3D.new()
+        var tail_mesh := BoxMesh.new()
+        tail_mesh.size = Vector3(0.20, 0.14, 0.08)
+        tail.mesh = tail_mesh
+        tail.position = Vector3(side * width * 0.38, 0.92, length * 0.50)
+        tail.material_override = red_lamp
+        vehicle.add_child(tail)
+
+        # Espelhos externos com haste metálica.
+        _vehicle_part(vehicle, Vector3(side * width * 0.52, cab_height + 0.18, -length * 0.22), Vector3(0.045, 0.42, 0.045), Color(0.19, 0.21, 0.22))
+        _vehicle_part(vehicle, Vector3(side * width * 0.57, cab_height + 0.38, -length * 0.22), Vector3(0.12, 0.20, 0.08), dark_metal.albedo_color)
+
+        # Degraus de acesso e guarda-corpo junto à cabine.
+        _vehicle_part(vehicle, Vector3(side * width * 0.48, 0.48, -length * 0.12), Vector3(0.32, 0.09, 0.62), silver.albedo_color)
+        _vehicle_part(vehicle, Vector3(side * width * 0.48, 0.95, -length * 0.12), Vector3(0.055, 0.82, 0.055), silver.albedo_color)
+        _vehicle_part(vehicle, Vector3(side * width * 0.48, 1.36, -length * 0.12), Vector3(0.055, 0.055, 0.58), silver.albedo_color)
+
+    # Vidros laterais e para-brisa com moldura escura.
+    for side in [-1.0, 1.0]:
+        var side_window := MeshInstance3D.new()
+        var side_mesh := BoxMesh.new()
+        side_mesh.size = Vector3(0.035, 0.58, 0.72)
+        side_window.mesh = side_mesh
+        side_window.position = Vector3(side * width * 0.34, cab_height + 0.18, -length * 0.22)
+        side_window.material_override = glass
+        vehicle.add_child(side_window)
+    var windscreen := MeshInstance3D.new()
+    var windscreen_mesh := BoxMesh.new()
+    windscreen_mesh.size = Vector3(width * 0.58, 0.58, 0.035)
+    windscreen.mesh = windscreen_mesh
+    windscreen.position = Vector3(0, cab_height + 0.18, -length * 0.38)
+    windscreen.material_override = glass
+    vehicle.add_child(windscreen)
+
+    # Pontos de fixação, tampas e proteção do conjunto mecânico.
+    for side in [-1.0, 1.0]:
+        for z_pos in [-length * 0.28, length * 0.22]:
+            var bolt := MeshInstance3D.new()
+            var bolt_mesh := SphereMesh.new()
+            bolt_mesh.radius = 0.055
+            bolt_mesh.height = 0.055
+            bolt.mesh = bolt_mesh
+            bolt.position = Vector3(side * width * 0.49, 0.72, z_pos)
+            bolt.material_override = silver
+            vehicle.add_child(bolt)
+
 func _build_equipment() -> void:
     excavator = ExcavatorScript.new()
     excavator.name = "Excavator"
@@ -632,6 +715,12 @@ func _build_equipment() -> void:
     _build_loader_tools()
     _build_water_spray()
     backhoe = _build_backhoe()
+    _decorate_heavy_vehicle(loader, 2.15, 3.5, 2.0)
+    _decorate_heavy_vehicle(service_truck, 2.2, 4.2, 2.05)
+    _decorate_heavy_vehicle(grader, 2.25, 3.0, 2.08)
+    _decorate_heavy_vehicle(roller, 2.15, 3.5, 2.0)
+    _decorate_heavy_vehicle(articulated_truck, 2.7, 4.3, 2.55)
+    _decorate_heavy_vehicle(backhoe, 2.35, 3.9, 2.12)
 
 func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
     var vehicle := Node3D.new()
