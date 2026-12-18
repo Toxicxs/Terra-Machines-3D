@@ -391,7 +391,7 @@ func _build_vehicle() -> void:
             machine.add_child(roller)
             dozer_rollers.append(roller)
 
-func _vehicle_part(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> void:
+func _vehicle_part(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
     var part := MeshInstance3D.new()
     var mesh := BoxMesh.new()
     mesh.size = size
@@ -403,6 +403,7 @@ func _vehicle_part(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> 
     mat.roughness = 0.72
     part.material_override = mat
     parent.add_child(part)
+    return part
 
 func _build_equipment() -> void:
     excavator = ExcavatorScript.new()
