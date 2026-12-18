@@ -1067,7 +1067,7 @@ func _process(delta: float) -> void:
     var turn := steering_value if absf(steering_value) > 0.01 else key_steer
     var applied_drive := drive
     var applied_turn := turn
-    if active_machine != machine and _is_in_mud(active_machine.global_position):
+    if _is_in_mud(active_machine.global_position):
         applied_drive *= 0.42
         mission_label.text = "ATOLHEIRO • Rodas perdendo tração, recue devagar"
     var blade_input := blade_axis
@@ -1079,7 +1079,7 @@ func _process(delta: float) -> void:
     if active_machine == machine:
         smoothed_aux_drive = move_toward(smoothed_aux_drive, 0.0, delta * 3.5)
         smoothed_aux_turn = move_toward(smoothed_aux_turn, 0.0, delta * 4.0)
-        machine.throttle = drive
+        machine.throttle = applied_drive
         machine.steering = turn
     else:
         smoothed_aux_drive = move_toward(smoothed_aux_drive, drive, delta * (1.8 if absf(drive) > 0.01 else 2.8))
@@ -1771,6 +1771,9 @@ func _backhoe_scoop() -> void:
         return
     if backhoe_boom.rotation.x < -0.12:
         mission_label.text = "Abaixe a lança traseira antes de recolher"
+        return
+    if backhoe_bucket.rotation.x > -0.10:
+        mission_label.text = "Recolha a caçamba traseira antes de escavar"
         return
     var amount := mini(2, mini(6 - backhoe_load, pile_remaining))
     backhoe_load += amount
