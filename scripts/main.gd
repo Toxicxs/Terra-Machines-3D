@@ -288,7 +288,8 @@ func _unload_material() -> void:
     if excavator.global_position.distance_to(truck.global_position) > 12.0:
         mission_label.text = "Aproxime a escavadeira do caminhão para descarregar"
         return
-    var amount := excavator.unload()
+    var available_capacity := truck.capacity - truck.load_units
+    var amount := excavator.unload_amount(available_capacity)
     if amount <= 0:
         mission_label.text = "A caçamba está vazia"
         return
