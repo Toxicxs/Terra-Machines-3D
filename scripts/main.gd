@@ -51,6 +51,7 @@ var player_walk_phase := 0.0
 var player_body: Node3D
 var loader_boom: Node3D
 var loader_bucket: Node3D
+var loader_bucket_fill: MeshInstance3D
 var loader_bucket_units := 0
 var loader_boom_axis := 0.0
 var loader_bucket_axis := 0.0
@@ -625,6 +626,8 @@ func _build_loader_tools() -> void:
     _vehicle_part(loader_bucket, Vector3(0, 0.12, 0.25), Vector3(1.78, 0.12, 0.12), Color(0.32, 0.34, 0.35))
     for side in [-1.0, 1.0]:
         _vehicle_part(loader_bucket, Vector3(side * 0.82, 0.02, -0.1), Vector3(0.12, 0.55, 0.88), Color(0.42, 0.45, 0.46))
+    loader_bucket_fill = _vehicle_part(loader_bucket, Vector3(0, 0.16, -0.12), Vector3(1.35, 0.08, 0.56), Color(0.40, 0.27, 0.14))
+    loader_bucket_fill.visible = false
 
 func _build_water_spray() -> void:
     water_particles = CPUParticles3D.new()
@@ -1048,8 +1051,11 @@ func _loader_scoop() -> void:
     if pile_remaining <= 0:
         mission_label.text = "A pilha de material acabou"
         return
-    loader_bucket_units = mini(loader_bucket_units + 2, 8)
-    pile_remaining = maxi(pile_remaining - 2, 0)
+    var collected := mini(2, mini(8 - loader_bucket_units, pile_remaining))
+    loader_bucket_units += collected
+    pile_remaining = maxi(pile_remaining - collected, 0)
+    loader_bucket_fill.visible = loader_bucket_units > 0
+    loader_bucket_fill.scale.y = 1.0 + float(loader_bucket_units) * 0.18
     var ratio := float(pile_remaining) / 20.0
     material_pile.scale.y = maxf(ratio, 0.04)
     material_pile.position.y = 1.2 * material_pile.scale.y
