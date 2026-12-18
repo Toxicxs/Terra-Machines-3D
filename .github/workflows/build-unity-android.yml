@@ -1,0 +1,50 @@
+name: Unity Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - unity-prototype
+    paths:
+      - "UnityPrototype/**"
+      - ".github/workflows/build-unity-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build Unity Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Unity license secret
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -z "$UNITY_LICENSE" ]; then
+            echo "::error::Missing UNITY_LICENSE secret. Add a Unity Personal/Pro license XML as a repository Actions secret named UNITY_LICENSE."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          projectPath: UnityPrototype
+          unityVersion: 6000.0.23f1
+          targetPlatform: Android
+          androidAppBundle: false
+          buildName: TerraMachines-Unity-Test
+          buildsPath: build
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TerraMachines-Unity-Android-APK
+          path: build/Android/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
