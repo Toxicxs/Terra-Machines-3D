@@ -2185,6 +2185,23 @@ func _build_weather_objects() -> void:
 func _build_mud_areas() -> void:
     mud_patches = [Vector3(29, 0, 25), Vector3(-30, 0, 17), Vector3(5, 0, 31), Vector3(33, 0, -18)]
     for i in range(mud_patches.size()):
+        # Borda irregular de barro acumulado, ligeiramente mais clara que o centro.
+        var bank := MeshInstance3D.new()
+        bank.name = "MudRaisedBank"
+        var bank_mesh := SphereMesh.new()
+        bank_mesh.radius = 1.0
+        bank_mesh.height = 0.20
+        bank.mesh = bank_mesh
+        bank.position = mud_patches[i] + Vector3(0, 0.012, 0)
+        bank.scale = Vector3(4.45 + float(i % 2), 0.24, 2.9)
+        bank.rotation.y = float(i) * 0.73
+        var bank_mat := StandardMaterial3D.new()
+        bank_mat.albedo_color = Color(0.25, 0.18, 0.11)
+        bank_mat.roughness = 1.0
+        bank_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        bank.material_override = bank_mat
+        add_child(bank)
+
         var mud := MeshInstance3D.new()
         mud.name = "DeepMudPatch"
         var mud_mesh := SphereMesh.new()
@@ -2199,6 +2216,27 @@ func _build_mud_areas() -> void:
         mud_mat.roughness = 0.96
         mud.material_override = mud_mat
         add_child(mud)
+
+        # Poças rasas sobre o barro: pequenas superfícies azuladas com brilho suave.
+        for puddle_index in range(2):
+            var water := MeshInstance3D.new()
+            water.name = "MudWaterPuddle"
+            var water_mesh := SphereMesh.new()
+            water_mesh.radius = 1.0
+            water_mesh.height = 0.035
+            water.mesh = water_mesh
+            var side_offset := -0.85 if puddle_index == 0 else 0.95
+            water.position = mud_patches[i] + Vector3(side_offset, 0.085, -0.18 + float(i % 2) * 0.42)
+            water.scale = Vector3(0.72 + float(i % 2) * 0.18, 0.10, 0.38 + float(puddle_index) * 0.12)
+            water.rotation.y = mud.rotation.y + float(puddle_index) * 0.42
+            var water_mat := StandardMaterial3D.new()
+            water_mat.albedo_color = Color(0.12, 0.19, 0.20, 0.78)
+            water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+            water_mat.roughness = 0.22
+            water_mat.metallic = 0.08
+            water.material_override = water_mat
+            add_child(water)
+
         for rut in [-1.0, 1.0]:
             var rut_mark := MeshInstance3D.new()
             var rut_mesh := BoxMesh.new()
