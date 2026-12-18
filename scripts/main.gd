@@ -918,6 +918,47 @@ func _decorate_heavy_vehicle(vehicle: Node3D, width: float, length: float, cab_h
         gauge.material_override = lamp
         vehicle.add_child(gauge)
 
+
+    # Console lateral, alavancas hidráulicas, pedais e cinto do operador.
+    for side in [-1.0, 1.0]:
+        var control_console := _vehicle_part(vehicle,
+            Vector3(side * width * 0.25, cab_height - 0.12, -length * 0.005),
+            Vector3(width * 0.16, 0.16, 0.46), Color(0.10, 0.13, 0.14))
+        control_console.name = "OperatorControlConsole"
+        for lever_index in range(2):
+            var lever := MeshInstance3D.new()
+            var lever_mesh := CylinderMesh.new()
+            lever_mesh.top_radius = 0.025
+            lever_mesh.bottom_radius = 0.035
+            lever_mesh.height = 0.34
+            lever.mesh = lever_mesh
+            lever.position = Vector3(side * width * (0.22 + float(lever_index) * 0.075),
+                cab_height + 0.10, -length * 0.015 + float(lever_index) * 0.18)
+            lever.rotation_degrees.z = side * -9.0
+            lever.material_override = silver
+            vehicle.add_child(lever)
+            var lever_knob := MeshInstance3D.new()
+            var knob_mesh := SphereMesh.new()
+            knob_mesh.radius = 0.075
+            knob_mesh.height = 0.12
+            lever_knob.mesh = knob_mesh
+            lever_knob.position = lever.position + Vector3(side * -0.025, 0.18, 0)
+            lever_knob.material_override = dark_metal
+            vehicle.add_child(lever_knob)
+
+    for pedal_index in range(2):
+        var pedal := _vehicle_part(vehicle,
+            Vector3((float(pedal_index) - 0.5) * 0.24, cab_height - 0.36,
+                -length * 0.24),
+            Vector3(0.16, 0.045, 0.22), silver.albedo_color)
+        pedal.rotation_degrees.x = -12.0
+        pedal.name = "OperatorPedal"
+
+    var seat_belt := _vehicle_part(vehicle,
+        Vector3(width * 0.12, cab_height + 0.10, length * 0.13),
+        Vector3(0.045, 0.48, 0.055), Color(0.82, 0.62, 0.12))
+    seat_belt.name = "OperatorSeatBelt"
+
     # Vidros laterais e para-brisa com moldura escura.
     for side in [-1.0, 1.0]:
         var side_window := MeshInstance3D.new()
