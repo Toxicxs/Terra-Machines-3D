@@ -35,16 +35,22 @@ var blade_scrape_marks: Array[MeshInstance3D] = []
 var blade_scrape_timer := 0.0
 var excavation_marks: Array[MeshInstance3D] = []
 var pile_scoop_marks: Array[MeshInstance3D] = []
+var player: CharacterBody3D
+var on_foot := true
+var walk_input := Vector2.ZERO
+var loader: Node3D
+var service_truck: Node3D
 
 func _ready() -> void:
     _build_world()
     _build_vehicle()
     _build_equipment()
+    _build_player()
     _build_machine_effects()
     machine_audio = AudioScript.new()
     machine_audio.name = "MachineAudio"
     add_child(machine_audio)
-    active_machine = machine
+    active_machine = null
     _build_camera()
     _build_hud()
 
@@ -405,6 +411,92 @@ func _build_equipment() -> void:
     truck.position = Vector3(19, 0, 2)
     truck.rotation_degrees.y = 180
     add_child(truck)
+    loader = _build_extra_vehicle("WheelLoader", Vector3(-18, 0, 12), Color(0.88, 0.58, 0.10), false)
+    service_truck = _build_extra_vehicle("WaterTanker", Vector3(25, 0, -4), Color(0.16, 0.38, 0.55), true)
+
+
+func _build_player() -> void:
+    player = CharacterBody3D.new()
+    player.name = "PlayerCharacter"
+    player.position = Vector3(2.5, 0.15, 8.0)
+    var body := MeshInstance3D.new()
+    var capsule := CapsuleMesh.new()
+    capsule.radius = 0.34
+    capsule.height = 1.65
+    body.mesh = capsule
+    body.position.y = 0.85
+    var skin := StandardMaterial3D.new()
+    skin.albedo_color = Color(0.78, 0.48, 0.29)
+    body.material_override = skin
+    player.add_child(body)
+    var head := MeshInstance3D.new()
+    var head_mesh := SphereMesh.new()
+    head_mesh.radius = 0.23
+    head_mesh.height = 0.46
+    head.mesh = head_mesh
+    head.position = Vector3(0, 1.78, 0)
+    head.material_override = skin
+    player.add_child(head)
+    var helmet := MeshInstance3D.new()
+    var helmet_mesh := SphereMesh.new()
+    helmet_mesh.radius = 0.26
+    helmet_mesh.height = 0.18
+    helmet.mesh = helmet_mesh
+    helmet.position = Vector3(0, 1.98, 0)
+    var helmet_mat := StandardMaterial3D.new()
+    helmet_mat.albedo_color = Color(0.95, 0.62, 0.08)
+    helmet.material_override = helmet_mat
+    player.add_child(helmet)
+    var collision := CollisionShape3D.new()
+    var shape := CapsuleShape3D.new()
+    shape.radius = 0.32
+    shape.height = 1.7
+    collision.shape = shape
+    collision.position.y = 0.88
+    player.add_child(collision)
+    add_child(player)
+
+func _build_extra_vehicle(label: String, pos: Vector3, tint: Color, tanker: bool) -> Node3D:
+    var vehicle := Node3D.new()
+    vehicle.name = label
+    vehicle.position = pos
+    add_child(vehicle)
+    _vehicle_part(vehicle, Vector3(0, 0.72, 0), Vector3(2.35, 0.75, 4.2), tint)
+    _vehicle_part(vehicle, Vector3(0, 1.58, -0.72), Vector3(1.85, 1.25, 1.75), Color(0.16, 0.21, 0.24))
+    _vehicle_part(vehicle, Vector3(0, 2.05, -0.72), Vector3(1.58, 0.72, 1.48), Color(0.22, 0.38, 0.48))
+    for side in [-1.0, 1.0]:
+        for z in [-1.35, 1.35]:
+            var wheel := MeshInstance3D.new()
+            var wheel_mesh := CylinderMesh.new()
+            wheel_mesh.top_radius = 0.48
+            wheel_mesh.bottom_radius = 0.48
+            wheel_mesh.height = 0.3
+            wheel.mesh = wheel_mesh
+            wheel.position = Vector3(side * 1.22, 0.48, z)
+            wheel.rotation_degrees.z = 90
+            var rubber := StandardMaterial3D.new()
+            rubber.albedo_color = Color(0.055, 0.06, 0.06)
+            wheel.material_override = rubber
+            vehicle.add_child(wheel)
+    if tanker:
+        var tank := MeshInstance3D.new()
+        var tank_mesh := CylinderMesh.new()
+        tank_mesh.top_radius = 0.78
+        tank_mesh.bottom_radius = 0.78
+        tank_mesh.height = 2.55
+        tank.mesh = tank_mesh
+        tank.position = Vector3(0, 1.55, 1.05)
+        tank.rotation_degrees.x = 90
+        var tank_mat := StandardMaterial3D.new()
+        tank_mat.albedo_color = Color(0.72, 0.76, 0.78)
+        tank_mat.metallic = 0.48
+        tank_mat.roughness = 0.42
+        tank.material_override = tank_mat
+        vehicle.add_child(tank)
+    else:
+        _vehicle_part(vehicle, Vector3(0, 0.78, -2.28), Vector3(1.9, 0.22, 1.05), Color(0.34, 0.36, 0.37))
+        _vehicle_part(vehicle, Vector3(0, 0.42, -2.66), Vector3(2.0, 0.68, 0.22), Color(0.45, 0.48, 0.49))
+    return vehicle
 
 func _build_machine_effects() -> void:
     # Poeira leve atrás de cada máquina durante o deslocamento.
