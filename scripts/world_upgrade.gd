@@ -84,9 +84,9 @@ func _build_distant_landscape() -> void:
 
 func _build_worksite_details() -> void:
     # Pilhas de solo com silhueta irregular em vez de blocos retangulares.
-    _stockpile(Vector3(17.0, 0.0, 14.0), Vector3(6.8, 2.2, 5.2), mats["earth_light"])
     _stockpile(Vector3(-27.0, 0.0, 15.0), Vector3(4.8, 1.55, 3.8), mats["rock"])
     _stockpile(Vector3(28.0, 0.0, -13.0), Vector3(5.4, 1.8, 4.2), mats["earth"])
+    _stockpile(Vector3(26.0, 0.0, 27.0), Vector3(4.2, 1.35, 3.5), mats["earth_light"])
     # Tubos de drenagem empilhados perto da oficina.
     for row in range(2):
         for col in range(3):
@@ -96,7 +96,7 @@ func _build_worksite_details() -> void:
             _cylinder(self, p + Vector3(0, 0.0, 0.64), 0.39, 0.025, mats["rock"], Vector3(0, 0, 90))
     # Barris de combustível, cones e paletes para dar escala ao pátio.
     for i in range(5):
-        var x := -20.0 + float(i % 3) * 1.05
+        var x := -25.0 + float(i % 3) * 1.05
         var z := -8.0 + float(i / 3) * 1.15
         _cylinder(self, Vector3(x, 0.58, z), 0.38, 1.16, mats["blue"] if i % 2 == 0 else mats["rust"])
         _cylinder(self, Vector3(x, 1.17, z), 0.39, 0.07, mats["metal"])
@@ -132,8 +132,8 @@ func _build_worksite_details() -> void:
             _box(self, Vector3(x, 7.66, z), Vector3(0.82, 0.06, 0.34), lamp_mat)
 
 func _stockpile(center: Vector3, dimensions: Vector3, material: Material) -> void:
-    _sphere(self, center + Vector3(0, dimensions.y * 0.34, 0), 1.0, Vector3(dimensions.x, dimensions.y, dimensions.z), material)
-    _sphere(self, center + Vector3(dimensions.x * 0.28, dimensions.y * 0.27, dimensions.z * 0.12), 1.0, Vector3(dimensions.x * 0.56, dimensions.y * 0.78, dimensions.z * 0.58), material)
+    _sphere(self, center + Vector3(0, dimensions.y * 0.52, 0), 1.0, Vector3(dimensions.x, dimensions.y * 0.52, dimensions.z), material)
+    _sphere(self, center + Vector3(dimensions.x * 0.28, dimensions.y * 0.44, dimensions.z * 0.12), 1.0, Vector3(dimensions.x * 0.56, dimensions.y * 0.42, dimensions.z * 0.58), material)
 
 func _traffic_cone(pos: Vector3) -> void:
     _cylinder(self, pos + Vector3(0, 0.09, 0), 0.28, 0.18, mats["white"])
