@@ -599,6 +599,7 @@ func _build_vehicle() -> void:
             roller.material_override = roller_mat
             machine.add_child(roller)
             dozer_rollers.append(roller)
+    _decorate_heavy_vehicle(machine, 2.8, 4.0, 1.55)
 
 func _vehicle_part(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
     var part := MeshInstance3D.new()
