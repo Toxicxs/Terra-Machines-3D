@@ -986,10 +986,11 @@ func _process(delta: float) -> void:
     if active_machine == service_truck and water_spraying and water_level > 0.0:
         water_particles.emitting = true
         water_level = maxf(0.0, water_level - delta * 2.2)
-        water_timer += delta
-        if water_timer >= 0.65:
-            water_timer = 0.0
-            _leave_wet_patch()
+        if absf(applied_drive) > 0.08:
+            water_timer += delta
+            if water_timer >= 0.65:
+                water_timer = 0.0
+                _leave_wet_patch()
     else:
         water_particles.emitting = false
     if water_level <= 0.0:
@@ -1178,17 +1179,24 @@ func _toggle_vehicle_entry() -> void:
             _select_machine(6)
         elif nearest == articulated_truck:
             _select_machine(7)
+        var entry_side := -1.0 if nearest == excavator or nearest == loader else 1.0
+        var entry_offset := nearest.global_transform.basis.x * entry_side * 1.45 + nearest.global_transform.basis.z * 0.45
+        player.global_position = nearest.global_position + entry_offset + Vector3(0, 0.08, 0)
+        player.rotation.y = nearest.global_rotation.y + (PI * 0.5 * entry_side)
         on_foot = false
         player.visible = false
         walk_input = Vector2.ZERO
-        mission_label.text = "VEÍCULO OCUPADO • Dirija e toque novamente para sair"
+        player.velocity = Vector3.ZERO
+        mission_label.text = "CABINE OCUPADA • Dirija e toque novamente para sair"
     else:
-        var exit_offset := active_machine.global_transform.basis.x * 2.6 + Vector3(0, 0.1, 0)
+        var exit_offset := active_machine.global_transform.basis.x * 2.35 + active_machine.global_transform.basis.z * 0.4 + Vector3(0, 0.12, 0)
         player.global_position = active_machine.global_position + exit_offset
         player.rotation.y = active_machine.global_rotation.y
         player.velocity = Vector3.ZERO
         player.visible = true
         on_foot = true
+        water_spraying = false
+        water_particles.emitting = false
         active_machine = null
         throttle_value = 0.0
         steering_value = 0.0
