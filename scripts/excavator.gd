@@ -6,6 +6,8 @@ var arm_pivot: Node3D
 var bucket_pivot: Node3D
 var boom_input := 0.0
 var bucket_input := 0.0
+var boom_velocity := 0.0
+var bucket_velocity := 0.0
 var material_units := 0
 var max_material := 5
 var bucket_angle := 0.0
@@ -483,9 +485,11 @@ func animate_drive(throttle_input: float, delta: float) -> void:
         roller.rotate_object_local(Vector3.RIGHT, rotation_amount)
 
 func _process(delta: float) -> void:
-    cab_pivot.rotation.y = move_toward(cab_pivot.rotation.y, cab_pivot.rotation.y + cab_turn_input * delta * 0.85, delta * 1.4)
-    boom_pivot.rotation.x = clampf(boom_pivot.rotation.x + boom_input * delta * 0.65, -0.65, 0.55)
-    bucket_pivot.rotation.x = clampf(bucket_pivot.rotation.x + bucket_input * delta * 1.0, -0.9, 0.9)
+    cab_pivot.rotation.y += cab_turn_input * delta * 0.85
+    boom_velocity = move_toward(boom_velocity, boom_input * 0.65, delta * 1.8)
+    bucket_velocity = move_toward(bucket_velocity, bucket_input * 1.0, delta * 2.8)
+    boom_pivot.rotation.x = clampf(boom_pivot.rotation.x + boom_velocity * delta, -0.65, 0.55)
+    bucket_pivot.rotation.x = clampf(bucket_pivot.rotation.x + bucket_velocity * delta, -0.9, 0.9)
     for i in range(boom_piston_bodies.size()):
         var side := -1.0 if i == 0 else 1.0
         var base_point := Vector3(side * 0.3, -0.05, 0.25)
