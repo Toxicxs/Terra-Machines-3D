@@ -28,6 +28,9 @@ var pile_remaining := 20
 var dozer_rollers: Array[MeshInstance3D] = []
 var machine_dust_emitters: Array[CPUParticles3D] = []
 var scoop_dust_emitter: CPUParticles3D
+var dozer_blade_pivot: Node3D
+var blade_axis := 0.0
+var blade_scrape_emitter: CPUParticles3D
 
 func _ready() -> void:
     _build_world()
@@ -351,7 +354,12 @@ func _build_vehicle() -> void:
     machine.add_child(body_collision)
     _vehicle_part(machine, Vector3(0, 0.65, 0), Vector3(2.8, 1.0, 4.0), Color(0.82,0.55,0.12))
     _vehicle_part(machine, Vector3(0, 1.55, -0.35), Vector3(1.45, 1.0, 1.65), Color(0.18,0.24,0.28))
-    _vehicle_part(machine, Vector3(0, 0.35, -2.0), Vector3(3.2, 0.8, 0.35), Color(0.48,0.5,0.52))
+    dozer_blade_pivot = Node3D.new()
+    dozer_blade_pivot.name = "MovableDozerBlade"
+    dozer_blade_pivot.position = Vector3(0, 0.48, -1.82)
+    machine.add_child(dozer_blade_pivot)
+    _vehicle_part(dozer_blade_pivot, Vector3(0, -0.10, -0.36), Vector3(3.2, 0.8, 0.35), Color(0.48,0.5,0.52))
+    _vehicle_part(dozer_blade_pivot, Vector3(0, -0.52, -0.36), Vector3(3.15, 0.12, 0.40), Color(0.32,0.34,0.35))
     for side in [-1.0, 1.0]:
         _vehicle_part(machine, Vector3(side * 1.48, 0.35, 0), Vector3(0.42,0.65,3.8), Color(0.12,0.13,0.14))
         for z_pos in [-1.25, 0.0, 1.25]:
@@ -434,6 +442,22 @@ func _build_machine_effects() -> void:
     scoop_dust_emitter.color = Color(0.62, 0.47, 0.31, 0.58)
     excavator.add_child(scoop_dust_emitter)
 
+    blade_scrape_emitter = CPUParticles3D.new()
+    blade_scrape_emitter.name = "BladeSoilScrape"
+    blade_scrape_emitter.position = Vector3(0, 0.16, -2.42)
+    blade_scrape_emitter.amount = 12
+    blade_scrape_emitter.lifetime = 0.48
+    blade_scrape_emitter.emitting = false
+    blade_scrape_emitter.direction = Vector3(0, 0.8, 1.0)
+    blade_scrape_emitter.spread = 32.0
+    blade_scrape_emitter.gravity = Vector3(0, 1.2, 0)
+    blade_scrape_emitter.initial_velocity_min = 0.35
+    blade_scrape_emitter.initial_velocity_max = 1.0
+    blade_scrape_emitter.scale_amount_min = 0.07
+    blade_scrape_emitter.scale_amount_max = 0.18
+    blade_scrape_emitter.color = Color(0.43, 0.31, 0.19, 0.62)
+    machine.add_child(blade_scrape_emitter)
+
 func _build_camera() -> void:
     follow_camera = Camera3D.new()
     follow_camera.name = "FollowCamera"
@@ -468,6 +492,8 @@ func _build_hud() -> void:
     _add_control_button("LANÇA ▼", Vector2(20, -92), "arm_lower")
     _add_control_button("CAÇAMBA +", Vector2(112, -150), "bucket_curl")
     _add_control_button("CAÇAMBA -", Vector2(112, -92), "bucket_open")
+    _add_control_button("LÂMINA ▲", Vector2(204, -150), "blade_raise")
+    _add_control_button("LÂMINA ▼", Vector2(204, -92), "blade_lower")
     var dozer_select := Button.new()
     dozer_select.text = "TRATOR"
     dozer_select.position = Vector2(20, 245)
@@ -505,7 +531,7 @@ func _build_hud() -> void:
     truck_unload_button.pressed.connect(_unload_truck_cargo)
     hud.add_child(truck_unload_button)
     var help := Label.new()
-    help.text = "W/S: acelerar e ré   •   A/D: virar"
+    help.text = "W/S: acelerar e ré   •   A/D: virar   •   Q/E: lâmina"
     help.position = Vector2(20, 130)
     help.add_theme_color_override("font_color", Color.WHITE)
     hud.add_child(help)
@@ -533,6 +559,8 @@ func _set_action(action: String, pressed: bool) -> void:
         "arm_lower": arm_axis = 1.0 if pressed else 0.0
         "bucket_curl": bucket_axis = 1.0 if pressed else 0.0
         "bucket_open": bucket_axis = -1.0 if pressed else 0.0
+        "blade_raise": blade_axis = -1.0 if pressed else 0.0
+        "blade_lower": blade_axis = 1.0 if pressed else 0.0
 
 func _process(delta: float) -> void:
     if active_machine == null:
@@ -551,6 +579,12 @@ func _process(delta: float) -> void:
     var turn := steering_value if absf(steering_value) > 0.01 else key_steer
     var applied_drive := drive
     var applied_turn := turn
+    var blade_input := blade_axis
+    if absf(blade_input) < 0.01:
+        if Input.is_key_pressed(KEY_Q):
+            blade_input = -1.0
+        elif Input.is_key_pressed(KEY_E):
+            blade_input = 1.0
     if active_machine == machine:
         smoothed_aux_drive = move_toward(smoothed_aux_drive, 0.0, delta * 3.5)
         smoothed_aux_turn = move_toward(smoothed_aux_turn, 0.0, delta * 4.0)
@@ -574,6 +608,9 @@ func _process(delta: float) -> void:
         excavator.animate_drive(applied_drive, delta)
     elif active_machine == machine:
         _animate_dozer_tracks(applied_drive, delta)
+        _animate_dozer_blade(blade_input, applied_drive, delta)
+    if active_machine != machine:
+        _animate_dozer_blade(0.0, 0.0, delta)
     excavator.cab_turn_input = applied_turn if active_machine == excavator else 0.0
     excavator.boom_input = arm_axis if active_machine == excavator else 0.0
     excavator.bucket_input = bucket_axis if active_machine == excavator else 0.0
@@ -595,6 +632,18 @@ func _process(delta: float) -> void:
         mission_label.text = "CARGA NA CAÇAMBA: %d/%d • Leve ao caminhão" % [excavator.material_units, excavator.max_material]
     else:
         mission_label.text = "MISSÃO 01 • Recolha material e abasteça o caminhão"
+
+func _animate_dozer_blade(input_axis: float, drive: float, delta: float) -> void:
+    if dozer_blade_pivot == null:
+        return
+    var target_angle := 0.0
+    if input_axis < -0.1:
+        target_angle = -0.18
+    elif input_axis > 0.1:
+        target_angle = 0.24
+    dozer_blade_pivot.rotation.x = move_toward(dozer_blade_pivot.rotation.x, target_angle, delta * 1.15)
+    var blade_is_lowered := dozer_blade_pivot.rotation.x > 0.16
+    blade_scrape_emitter.emitting = blade_is_lowered and absf(drive) > 0.16
 
 func _animate_dozer_tracks(drive: float, delta: float) -> void:
     var rotation_amount := -drive * 5.0 * delta
