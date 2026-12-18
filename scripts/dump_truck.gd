@@ -49,6 +49,20 @@ func _part(pos: Vector3, size: Vector3, tint: Color) -> void:
     node.material_override = mat
     add_child(node)
 
+func unload_cargo() -> int:
+    var unloaded := load_units
+    if unloaded <= 0:
+        return 0
+    load_units = 0
+    if cargo_tween != null and cargo_tween.is_running():
+        cargo_tween.kill()
+    cargo_tween = create_tween()
+    cargo_tween.set_trans(Tween.TRANS_CUBIC)
+    cargo_tween.set_ease(Tween.EASE_IN_OUT)
+    cargo_tween.tween_property(cargo_visual, "scale", Vector3(1.0, 0.01, 1.0), 0.45)
+    cargo_tween.tween_callback(func(): cargo_visual.visible = false)
+    return unloaded
+
 func receive_material(amount: int) -> int:
     var accepted := mini(amount, capacity - load_units)
     load_units += accepted
