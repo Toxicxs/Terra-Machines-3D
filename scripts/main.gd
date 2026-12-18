@@ -2300,7 +2300,11 @@ func _process_player_walk(delta: float) -> void:
     var direction_input := walk_input if walk_input.length() > 0.05 else keyboard
     if direction_input.length() > 1.0:
         direction_input = direction_input.normalized()
-    var movement := player.global_transform.basis.x * direction_input.x - player.global_transform.basis.z * direction_input.y
+    # Movimento relativo à câmera, não à rotação atual do personagem.
+    # Isso evita o efeito de realimentação que fazia o personagem girar no lugar.
+    var camera_right := Vector3(cos(camera_yaw), 0.0, -sin(camera_yaw))
+    var camera_forward := Vector3(-sin(camera_yaw), 0.0, -cos(camera_yaw))
+    var movement := camera_right * direction_input.x + camera_forward * (-direction_input.y)
     if movement.length() > 0.05:
         movement = movement.normalized()
         var walk_speed := 4.2 * clampf(direction_input.length(), 0.0, 1.0)
