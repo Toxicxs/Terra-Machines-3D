@@ -2,7 +2,7 @@ extends Node3D
 class_name MaterialTruck
 
 var load_units := 0
-var capacity := 12
+var capacity := 20
 var cargo_visual: MeshInstance3D
 var cargo_tween: Tween
 
