@@ -220,7 +220,7 @@ func _build_dump_bed() -> void:
     dump_dust.scale_amount_min = 0.08
     dump_dust.scale_amount_max = 0.2
     dump_dust.color = Color(0.48, 0.35, 0.22, 0.65)
-    dump_dust.draw_pass_1 = SphereMesh.new()
+    dump_dust.mesh = SphereMesh.new()
     dump_dust.position = Vector3(0, 0.1, 1.35)
     dump_bed_pivot.add_child(dump_dust)
 
