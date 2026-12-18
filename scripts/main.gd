@@ -956,6 +956,17 @@ func _build_player() -> void:
     vest_band.position = Vector3(0, 1.02, -0.18)
     vest_band.material_override = reflective
     player_body.add_child(vest_band)
+    var chest_pocket := MeshInstance3D.new()
+    var pocket_mesh := BoxMesh.new()
+    pocket_mesh.size = Vector3(0.15, 0.16, 0.025)
+    chest_pocket.mesh = pocket_mesh
+    chest_pocket.position = Vector3(0.13, 1.34, -0.18)
+    var pocket_mat := StandardMaterial3D.new()
+    pocket_mat.albedo_color = Color(0.78, 0.34, 0.035)
+    pocket_mat.roughness = 0.9
+    pocket_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+    chest_pocket.material_override = pocket_mat
+    player_body.add_child(chest_pocket)
 
     var head := MeshInstance3D.new()
     var head_mesh := SphereMesh.new()
@@ -965,6 +976,50 @@ func _build_player() -> void:
     head.position = Vector3(0, 1.88, 0)
     head.material_override = skin
     player_body.add_child(head)
+
+    # Rosto legível em estilo cartoon, com olhos, sobrancelhas e sorriso discreto.
+    var eye_white := StandardMaterial3D.new()
+    eye_white.albedo_color = Color(0.96, 0.94, 0.86)
+    eye_white.roughness = 0.8
+    var eye_dark := StandardMaterial3D.new()
+    eye_dark.albedo_color = Color(0.075, 0.055, 0.04)
+    eye_dark.roughness = 0.75
+    var face_detail := StandardMaterial3D.new()
+    face_detail.albedo_color = Color(0.22, 0.105, 0.075)
+    face_detail.roughness = 0.9
+    for side in [-1.0, 1.0]:
+        var eye := MeshInstance3D.new()
+        var eye_mesh := SphereMesh.new()
+        eye_mesh.radius = 0.047
+        eye_mesh.height = 0.075
+        eye.mesh = eye_mesh
+        eye.position = Vector3(side * 0.078, 1.925, -0.181)
+        eye.material_override = eye_white
+        player_body.add_child(eye)
+        var pupil := MeshInstance3D.new()
+        var pupil_mesh := SphereMesh.new()
+        pupil_mesh.radius = 0.022
+        pupil_mesh.height = 0.04
+        pupil.mesh = pupil_mesh
+        pupil.position = Vector3(side * 0.078, 1.925, -0.219)
+        pupil.material_override = eye_dark
+        player_body.add_child(pupil)
+        var brow := MeshInstance3D.new()
+        var brow_mesh := BoxMesh.new()
+        brow_mesh.size = Vector3(0.105, 0.025, 0.025)
+        brow.mesh = brow_mesh
+        brow.position = Vector3(side * 0.078, 1.985, -0.19)
+        brow.rotation_degrees.z = -side * 7.0
+        brow.material_override = face_detail
+        player_body.add_child(brow)
+    var smile := MeshInstance3D.new()
+    var smile_mesh := BoxMesh.new()
+    smile_mesh.size = Vector3(0.085, 0.018, 0.018)
+    smile.mesh = smile_mesh
+    smile.position = Vector3(0, 1.795, -0.196)
+    smile.material_override = face_detail
+    player_body.add_child(smile)
+
     var nose := MeshInstance3D.new()
     var nose_mesh := SphereMesh.new()
     nose_mesh.radius = 0.055
