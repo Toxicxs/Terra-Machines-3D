@@ -590,6 +590,16 @@ func _build_hud() -> void:
     _add_control_button("CAÇAMBA -", Vector2(112, -92), "bucket_open")
     _add_control_button("LÂMINA ▲", Vector2(204, -150), "blade_raise")
     _add_control_button("LÂMINA ▼", Vector2(204, -92), "blade_lower")
+    var enter_exit := Button.new()
+    enter_exit.text = "ENTRAR / SAIR"
+    enter_exit.position = Vector2(20, 300)
+    enter_exit.custom_minimum_size = Vector2(150, 44)
+    enter_exit.pressed.connect(_toggle_vehicle_entry)
+    hud.add_child(enter_exit)
+    _add_control_button("ANDAR ▲", Vector2(-190, -270), "walk_forward")
+    _add_control_button("ANDAR ▼", Vector2(-190, -212), "walk_back")
+    _add_control_button("◀ ANDAR", Vector2(-100, -270), "walk_left")
+    _add_control_button("ANDAR ▶", Vector2(-12, -270), "walk_right")
     var dozer_select := Button.new()
     dozer_select.text = "TRATOR"
     dozer_select.position = Vector2(20, 245)
@@ -608,6 +618,18 @@ func _build_hud() -> void:
     truck_select.custom_minimum_size = Vector2(110, 42)
     truck_select.pressed.connect(func(): _select_machine(2))
     hud.add_child(truck_select)
+    var loader_select := Button.new()
+    loader_select.text = "PÁ-CARREGADEIRA"
+    loader_select.position = Vector2(390, 245)
+    loader_select.custom_minimum_size = Vector2(145, 42)
+    loader_select.pressed.connect(func(): _select_machine(3))
+    hud.add_child(loader_select)
+    var tanker_select := Button.new()
+    tanker_select.text = "CAMINHÃO-PIPA"
+    tanker_select.position = Vector2(545, 245)
+    tanker_select.custom_minimum_size = Vector2(135, 42)
+    tanker_select.pressed.connect(func(): _select_machine(4))
+    hud.add_child(tanker_select)
     var scoop_button := Button.new()
     scoop_button.text = "RECOLHER MATERIAL"
     scoop_button.position = Vector2(20, 180)
@@ -657,8 +679,16 @@ func _set_action(action: String, pressed: bool) -> void:
         "bucket_open": bucket_axis = -1.0 if pressed else 0.0
         "blade_raise": blade_axis = -1.0 if pressed else 0.0
         "blade_lower": blade_axis = 1.0 if pressed else 0.0
+        "walk_forward": walk_input.y = -1.0 if pressed else 0.0
+        "walk_back": walk_input.y = 1.0 if pressed else 0.0
+        "walk_left": walk_input.x = -1.0 if pressed else 0.0
+        "walk_right": walk_input.x = 1.0 if pressed else 0.0
 
 func _process(delta: float) -> void:
+    if on_foot:
+        _process_player_walk(delta)
+        _update_camera(delta)
+        return
     if active_machine == null:
         return
     var key_throttle := 0.0
@@ -718,7 +748,8 @@ func _process(delta: float) -> void:
             _leave_tracks()
     else:
         track_timer = 0.0
-    var active_name := ["TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO"][machine_mode]
+    var active_names := ["TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO BASCULANTE", "PÁ-CARREGADEIRA", "CAMINHÃO-PIPA"]
+    var active_name: String = active_names[clampi(machine_mode, 0, active_names.size() - 1)]
     status_label.text = "%s | Escavadeira: %d/%d | Caminhão: %d/%d" % [active_name, excavator.material_units, excavator.max_material, truck.load_units, truck.capacity]
     if delivered >= 20:
         mission_label.text = "MISSÃO CONCLUÍDA • 20 unidades entregues ao caminhão!"
@@ -728,6 +759,83 @@ func _process(delta: float) -> void:
         mission_label.text = "CARGA NA CAÇAMBA: %d/%d • Leve ao caminhão" % [excavator.material_units, excavator.max_material]
     else:
         mission_label.text = "MISSÃO 01 • Recolha material e abasteça o caminhão"
+
+
+func _process_player_walk(delta: float) -> void:
+    var keyboard := Vector2.ZERO
+    if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+        keyboard.y -= 1.0
+    if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+        keyboard.y += 1.0
+    if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+        keyboard.x -= 1.0
+    if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+        keyboard.x += 1.0
+    var direction_input := walk_input if walk_input.length() > 0.05 else keyboard
+    if direction_input.length() > 1.0:
+        direction_input = direction_input.normalized()
+    var movement := player.global_transform.basis.x * direction_input.x - player.global_transform.basis.z * direction_input.y
+    if movement.length() > 0.05:
+        movement = movement.normalized()
+        player.velocity.x = movement.x * 4.2
+        player.velocity.z = movement.z * 4.2
+        player.rotation.y = lerp_angle(player.rotation.y, atan2(-movement.x, -movement.z), delta * 8.0)
+    else:
+        player.velocity.x = move_toward(player.velocity.x, 0.0, delta * 12.0)
+        player.velocity.z = move_toward(player.velocity.z, 0.0, delta * 12.0)
+    player.velocity.y = -0.2
+    player.move_and_slide()
+    status_label.text = "A PÉ | Explorando o canteiro • aproxime-se de uma máquina"
+    var nearest := _nearest_vehicle()
+    if nearest != null and player.global_position.distance_to(nearest.global_position) < 4.2:
+        mission_label.text = "VEÍCULO PRÓXIMO • Toque em ENTRAR / SAIR para operar"
+    else:
+        mission_label.text = "EXPLORAÇÃO • Caminhe pelo canteiro e visite as máquinas"
+
+func _nearest_vehicle() -> Node3D:
+    var vehicles: Array[Node3D] = [machine, excavator, truck, loader, service_truck]
+    var nearest: Node3D
+    var nearest_distance := 99999.0
+    for vehicle_node in vehicles:
+        var distance := player.global_position.distance_to(vehicle_node.global_position)
+        if distance < nearest_distance:
+            nearest_distance = distance
+            nearest = vehicle_node
+    return nearest
+
+func _toggle_vehicle_entry() -> void:
+    if on_foot:
+        var nearest := _nearest_vehicle()
+        if nearest == null or player.global_position.distance_to(nearest.global_position) > 4.2:
+            mission_label.text = "Aproxime-se de uma máquina para entrar"
+            return
+        if nearest == machine:
+            _select_machine(0)
+        elif nearest == excavator:
+            _select_machine(1)
+        elif nearest == truck:
+            _select_machine(2)
+        elif nearest == loader:
+            _select_machine(3)
+        elif nearest == service_truck:
+            _select_machine(4)
+        on_foot = false
+        player.visible = false
+        walk_input = Vector2.ZERO
+        mission_label.text = "VEÍCULO OCUPADO • Dirija e toque novamente para sair"
+    else:
+        var exit_offset := active_machine.global_transform.basis.x * 2.6 + Vector3(0, 0.1, 0)
+        player.global_position = active_machine.global_position + exit_offset
+        player.rotation.y = active_machine.global_rotation.y
+        player.velocity = Vector3.ZERO
+        player.visible = true
+        on_foot = true
+        active_machine = null
+        throttle_value = 0.0
+        steering_value = 0.0
+        smoothed_aux_drive = 0.0
+        smoothed_aux_turn = 0.0
+        mission_label.text = "VOCÊ SAIU DO VEÍCULO • Explore o canteiro a pé"
 
 func _animate_dozer_blade(input_axis: float, drive: float, delta: float) -> void:
     if dozer_blade_pivot == null:
@@ -797,7 +905,7 @@ func _leave_tracks() -> void:
         oldest.queue_free()
 
 func _select_machine(index: int) -> void:
-    machine_mode = clampi(index, 0, 2)
+    machine_mode = clampi(index, 0, 4)
     match machine_mode:
         0:
             active_machine = machine
@@ -808,13 +916,27 @@ func _select_machine(index: int) -> void:
         2:
             active_machine = truck
             mission_label.text = "CAMINHÃO SELECIONADO • Dirija até a área de carga"
+        3:
+            active_machine = loader
+            mission_label.text = "PÁ-CARREGADEIRA SELECIONADA • Transporte material pelo canteiro"
+        4:
+            active_machine = service_truck
+            mission_label.text = "CAMINHÃO-PIPA SELECIONADO • Explore o canteiro"
     _update_camera(0.0)
 
 func _update_camera(delta: float) -> void:
-    if follow_camera == null or active_machine == null:
+    if follow_camera == null:
         return
-    var target := active_machine.global_position + Vector3(0, 1.4, 0)
-    var desired := active_machine.global_position + active_machine.global_transform.basis.z * 10.0 + Vector3(0, 6.5, 0)
+    var target: Vector3
+    var desired: Vector3
+    if on_foot and player != null:
+        target = player.global_position + Vector3(0, 1.35, 0)
+        desired = player.global_position + player.global_transform.basis.z * 5.2 + Vector3(0, 2.8, 0)
+    elif active_machine != null:
+        target = active_machine.global_position + Vector3(0, 1.4, 0)
+        desired = active_machine.global_position + active_machine.global_transform.basis.z * 10.0 + Vector3(0, 6.5, 0)
+    else:
+        return
     follow_camera.global_position = follow_camera.global_position.lerp(desired, clampf(delta * 5.0, 0.0, 1.0))
     follow_camera.look_at(target, Vector3.UP)
 
