@@ -330,6 +330,40 @@ func _build_vegetation() -> void:
         tuft.rotation_degrees.y = float((i * 53) % 180)
         wind_nodes.append(tuft)
 
+    # Copas em camadas com volumes menores: silhueta mais cartunesca e menos geométrica.
+    for i in range(tree_positions.size()):
+        var p: Vector3 = tree_positions[i]
+        for lobe in range(3):
+            var canopy := MeshInstance3D.new()
+            canopy.name = "LayeredTreeCanopy"
+            var canopy_mesh := SphereMesh.new()
+            canopy_mesh.radius = 0.92 if lobe == 0 else 0.78
+            canopy_mesh.height = 1.55 if lobe == 0 else 1.35
+            canopy.mesh = canopy_mesh
+            var side := -1.0 if lobe == 1 else (1.0 if lobe == 2 else 0.0)
+            canopy.position = p + Vector3(side * 0.82, 2.55 + (0.18 if lobe > 0 else 0.0), 0.12 * side)
+            canopy.scale = Vector3(1.0, 0.92, 0.95)
+            var canopy_mat := StandardMaterial3D.new()
+            canopy_mat.albedo_color = Color(0.16 + float((i + lobe) % 3) * 0.025, 0.42 + float((i + lobe) % 2) * 0.055, 0.13)
+            canopy_mat.roughness = 1.0
+            canopy_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+            canopy.material_override = canopy_mat
+            add_child(canopy)
+            wind_nodes.append(canopy)
+
+    # Touceiras de capim baixo nas bordas do canteiro, evitando as áreas de circulação.
+    for i in range(26):
+        var gx := float(((i * 17) % 75) - 37)
+        var gz := float(((i * 29) % 73) - 36)
+        if absf(gx) < 24.0 and absf(gz) < 24.0:
+            continue
+        var base := Vector3(gx, 0.02, gz)
+        for blade in range(3):
+            var grass_blade := _make_box("StylizedGrassBlade", base + Vector3((float(blade) - 1.0) * 0.13, 0.22, float((i + blade) % 2) * 0.10), Vector3(0.075, 0.42 + float((i + blade) % 3) * 0.07, 0.055), Color(0.30 + float((i + blade) % 3) * 0.045, 0.43 + float(blade) * 0.035, 0.15))
+            grass_blade.rotation_degrees.z = float((i * 13 + blade * 19) % 42) - 21.0
+            grass_blade.rotation_degrees.y = float((i * 31 + blade * 57) % 180)
+            wind_nodes.append(grass_blade)
+
 func _build_site_signage() -> void:
     _make_box("WarningSignPost", Vector3(-25, 1.35, -25), Vector3(0.14, 2.7, 0.14), Color(0.24, 0.26, 0.27))
     _make_box("WarningSignBoard", Vector3(-25, 2.45, -25), Vector3(2.5, 1.15, 0.16), Color(0.92, 0.68, 0.12))
