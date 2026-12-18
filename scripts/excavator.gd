@@ -74,6 +74,7 @@ func _build_body() -> void:
             roller.material_override = roller_mat
             add_child(roller)
             track_rollers.append(roller)
+    _build_track_links()
     cab_pivot = Node3D.new()
     cab_pivot.position = Vector3(0, 0.85, 0)
     add_child(cab_pivot)
@@ -121,6 +122,71 @@ func _build_body() -> void:
         mirror_arm.position = Vector3(0.35 + x_side * 0.68, 1.2, -0.48)
         mirror_arm.rotation.z = PI * 0.5
         _box(cab_pivot, Vector3(0.35 + x_side * 0.82, 1.2, -0.48), Vector3(0.08,0.2,0.28), Color(0.12,0.13,0.14))
+
+
+func _build_track_links() -> void:
+    # Esteiras em formato de cápsula: elos individuais leves, com sapatas em relevo.
+    var link_count := 24
+    var straight_length := 2.3
+    var radius := 0.39
+    var center_y := 0.58
+    var half_straight := straight_length * 0.5
+    var straight_run := straight_length
+    var arc_length := PI * radius
+    var loop_length := straight_run * 2.0 + arc_length * 2.0
+    var link_material := StandardMaterial3D.new()
+    link_material.albedo_color = Color(0.12, 0.14, 0.16)
+    link_material.metallic = 0.72
+    link_material.roughness = 0.48
+    var pad_material := StandardMaterial3D.new()
+    pad_material.albedo_color = Color(0.28, 0.3, 0.31)
+    pad_material.metallic = 0.78
+    pad_material.roughness = 0.38
+    for side in [-1.0, 1.0]:
+        for link_index in range(link_count):
+            var distance := float(link_index) * loop_length / float(link_count)
+            var next_distance := fposmod(distance + 0.015, loop_length)
+            var point := _track_loop_point(distance, half_straight, radius, center_y, straight_run, arc_length)
+            var next_point := _track_loop_point(next_distance, half_straight, radius, center_y, straight_run, arc_length)
+            var tangent := next_point - point
+            var link := MeshInstance3D.new()
+            var link_mesh := BoxMesh.new()
+            link_mesh.size = Vector3(0.13, 0.13, 0.25)
+            link.mesh = link_mesh
+            link.position = Vector3(side * 1.49, point.x, point.y)
+            link.rotation.x = atan2(-tangent.x, tangent.y)
+            link.material_override = link_material
+            add_child(link)
+            var pad := MeshInstance3D.new()
+            var pad_mesh := BoxMesh.new()
+            pad_mesh.size = Vector3(0.14, 0.055, 0.13)
+            pad.mesh = pad_mesh
+            pad.position = Vector3(0, 0.085, 0)
+            pad.material_override = pad_material
+            link.add_child(pad)
+        # Cubos centrais e anéis externos nas rodas de tração e tensoras.
+        for z_pos in [-half_straight, half_straight]:
+            var hub := _make_cylinder(self, 0.19, 0.48, Color(0.19, 0.21, 0.23))
+            hub.position = Vector3(side * 1.49, center_y, z_pos)
+            hub.rotation_degrees.z = 90
+            var cap := _make_cylinder(self, 0.105, 0.5, Color(0.55, 0.57, 0.58))
+            cap.position = Vector3(side * 1.49, center_y, z_pos)
+            cap.rotation_degrees.z = 90
+
+func _track_loop_point(distance: float, half_straight: float, radius: float, center_y: float, straight_run: float, arc_length: float) -> Vector2:
+    var d := fposmod(distance, straight_run * 2.0 + arc_length * 2.0)
+    if d < straight_run:
+        return Vector2(center_y + radius, -half_straight + d)
+    d -= straight_run
+    if d < arc_length:
+        var angle := PI * 0.5 - d / radius
+        return Vector2(center_y + radius * sin(angle), half_straight + radius * cos(angle))
+    d -= arc_length
+    if d < straight_run:
+        return Vector2(center_y - radius, half_straight - d)
+    d -= straight_run
+    var angle := -PI * 0.5 - d / radius
+    return Vector2(center_y + radius * sin(angle), -half_straight - radius * cos(angle))
 
 func _make_lamp(parent: Node3D, pos: Vector3, tint: Color) -> void:
     var lamp := MeshInstance3D.new()
