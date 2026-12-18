@@ -800,6 +800,10 @@ func _build_hud() -> void:
     _add_control_button("CAÇAMBA -", Vector2(112, -92), "bucket_open")
     _add_control_button("LÂMINA ▲", Vector2(204, -150), "blade_raise")
     _add_control_button("LÂMINA ▼", Vector2(204, -92), "blade_lower")
+    _add_control_button("BRAÇO PÁ ▲", Vector2(300, -150), "loader_raise")
+    _add_control_button("BRAÇO PÁ ▼", Vector2(300, -92), "loader_lower")
+    _add_control_button("CAÇAMBA PÁ", Vector2(390, -150), "loader_curl")
+    _add_control_button("ABRIR PÁ", Vector2(390, -92), "loader_open")
     var enter_exit := Button.new()
     enter_exit.text = "ENTRAR / SAIR"
     enter_exit.position = Vector2(20, 300)
@@ -870,6 +874,24 @@ func _build_hud() -> void:
     unload_button.custom_minimum_size = Vector2(230, 48)
     unload_button.pressed.connect(_unload_material)
     hud.add_child(unload_button)
+    var loader_scoop_button := Button.new()
+    loader_scoop_button.text = "RECOLHER COM PÁ-CARREGADEIRA"
+    loader_scoop_button.position = Vector2(470, 180)
+    loader_scoop_button.custom_minimum_size = Vector2(235, 48)
+    loader_scoop_button.pressed.connect(_loader_scoop)
+    hud.add_child(loader_scoop_button)
+    var loader_dump_button := Button.new()
+    loader_dump_button.text = "DESCARREGAR PÁ"
+    loader_dump_button.position = Vector2(715, 180)
+    loader_dump_button.custom_minimum_size = Vector2(150, 48)
+    loader_dump_button.pressed.connect(_loader_dump)
+    hud.add_child(loader_dump_button)
+    var water_button := Button.new()
+    water_button.text = "LIGAR / DESLIGAR ÁGUA"
+    water_button.position = Vector2(470, 125)
+    water_button.custom_minimum_size = Vector2(210, 44)
+    water_button.pressed.connect(_toggle_water_spray)
+    hud.add_child(water_button)
     var truck_unload_button := Button.new()
     truck_unload_button.text = "DESCARREGAR CAMINHÃO"
     truck_unload_button.position = Vector2(20, 70)
@@ -907,6 +929,10 @@ func _set_action(action: String, pressed: bool) -> void:
         "bucket_open": bucket_axis = -1.0 if pressed else 0.0
         "blade_raise": blade_axis = -1.0 if pressed else 0.0
         "blade_lower": blade_axis = 1.0 if pressed else 0.0
+        "loader_raise": loader_boom_axis = -1.0 if pressed else 0.0
+        "loader_lower": loader_boom_axis = 1.0 if pressed else 0.0
+        "loader_curl": loader_bucket_axis = 1.0 if pressed else 0.0
+        "loader_open": loader_bucket_axis = -1.0 if pressed else 0.0
         "walk_forward": walk_input.y = -1.0 if pressed else 0.0
         "walk_back": walk_input.y = 1.0 if pressed else 0.0
         "walk_left": walk_input.x = -1.0 if pressed else 0.0
@@ -953,6 +979,18 @@ func _process(delta: float) -> void:
             active_machine.rotate_y(-applied_turn * 1.15 * delta * (1.0 if applied_drive >= 0.0 else -1.0))
         active_machine.translate(Vector3(0, 0, -applied_drive * 7.0 * delta))
     machine_audio.set_engine_state(machine_mode, applied_drive, active_machine.global_position)
+    _animate_loader_tools(delta)
+    if active_machine == service_truck and water_spraying and water_level > 0.0:
+        water_particles.emitting = true
+        water_level = maxf(0.0, water_level - delta * 2.2)
+        water_timer += delta
+        if water_timer >= 0.65:
+            water_timer = 0.0
+            _leave_wet_patch()
+    else:
+        water_particles.emitting = false
+    if water_level <= 0.0:
+        water_spraying = false
     for emitter_index in range(machine_dust_emitters.size()):
         var emitter: CPUParticles3D = machine_dust_emitters[emitter_index]
         emitter.emitting = emitter_index == machine_mode and absf(applied_drive) > 0.22
@@ -989,6 +1027,86 @@ func _process(delta: float) -> void:
         mission_label.text = "MISSÃO 01 • Recolha material e abasteça o caminhão"
 
 
+func _animate_loader_tools(delta: float) -> void:
+    if loader_boom == null:
+        return
+    var boom_target := -0.55 if active_machine == loader and loader_boom_axis < -0.1 else (0.18 if active_machine == loader and loader_boom_axis > 0.1 else 0.0)
+    var bucket_target := -0.55 if active_machine == loader and loader_bucket_axis > 0.1 else (0.45 if active_machine == loader and loader_bucket_axis < -0.1 else 0.0)
+    loader_boom.rotation.x = move_toward(loader_boom.rotation.x, boom_target, delta * 0.85)
+    loader_bucket.rotation.x = move_toward(loader_bucket.rotation.x, bucket_target, delta * 1.15)
+
+func _loader_scoop() -> void:
+    if active_machine != loader:
+        mission_label.text = "Entre na PÁ-CARREGADEIRA para recolher material"
+        return
+    if loader.global_position.distance_to(Vector3(16, 0, 14)) > 13.0:
+        mission_label.text = "Aproxime a pá-carregadeira da pilha de terra"
+        return
+    if loader_bucket_units >= 8:
+        mission_label.text = "CAÇAMBA DA PÁ CHEIA • Descarregue no caminhão"
+        return
+    if pile_remaining <= 0:
+        mission_label.text = "A pilha de material acabou"
+        return
+    loader_bucket_units = mini(loader_bucket_units + 2, 8)
+    pile_remaining = maxi(pile_remaining - 2, 0)
+    var ratio := float(pile_remaining) / 20.0
+    material_pile.scale.y = maxf(ratio, 0.04)
+    material_pile.position.y = 1.2 * material_pile.scale.y
+    material_pile.visible = pile_remaining > 0
+    _add_pile_surface_scar()
+    mission_label.text = "PÁ-CARREGADEIRA: %d/8 unidades na caçamba" % loader_bucket_units
+
+func _loader_dump() -> void:
+    if active_machine != loader:
+        mission_label.text = "Entre na PÁ-CARREGADEIRA para descarregar"
+        return
+    if loader_bucket_units <= 0:
+        mission_label.text = "A caçamba da pá está vazia"
+        return
+    if loader.global_position.distance_to(truck.global_position) > 9.0:
+        mission_label.text = "Aproxime a pá-carregadeira do caminhão basculante"
+        return
+    var accepted := truck.receive_material(loader_bucket_units)
+    loader_bucket_units -= accepted
+    if accepted > 0:
+        machine_audio.play_load()
+    mission_label.text = "PÁ-CARREGADEIRA descarregou %d unidades • restante %d" % [accepted, loader_bucket_units]
+
+func _toggle_water_spray() -> void:
+    if active_machine != service_truck:
+        mission_label.text = "Entre no CAMINHÃO-PIPA para usar a água"
+        return
+    if water_level <= 0.0:
+        mission_label.text = "TANQUE VAZIO • Reabastecimento ainda será implementado"
+        return
+    water_spraying = not water_spraying
+    water_particles.emitting = water_spraying
+    mission_label.text = "ASPERSÃO DE ÁGUA LIGADA • Tanque: %d%%" % int(water_level) if water_spraying else "ASPERSÃO DE ÁGUA DESLIGADA"
+
+func _leave_wet_patch() -> void:
+    if service_truck == null:
+        return
+    var patch := MeshInstance3D.new()
+    var patch_mesh := SphereMesh.new()
+    patch_mesh.radius = 0.8
+    patch_mesh.height = 0.035
+    patch.mesh = patch_mesh
+    patch.scale = Vector3(1.7, 0.18, 0.8)
+    var behind := service_truck.global_position + service_truck.global_transform.basis.z * 2.6
+    patch.global_position = Vector3(behind.x, 0.018, behind.z)
+    patch.global_rotation.y = service_truck.global_rotation.y
+    var wet_mat := StandardMaterial3D.new()
+    wet_mat.albedo_color = Color(0.16, 0.24, 0.25, 0.62)
+    wet_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    wet_mat.roughness = 0.28
+    patch.material_override = wet_mat
+    add_child(patch)
+    wet_ground_marks.append(patch)
+    while wet_ground_marks.size() > 36:
+        var oldest := wet_ground_marks.pop_front()
+        oldest.queue_free()
+
 func _process_player_walk(delta: float) -> void:
     var keyboard := Vector2.ZERO
     if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
@@ -1013,6 +1131,7 @@ func _process_player_walk(delta: float) -> void:
         player.velocity.z = move_toward(player.velocity.z, 0.0, delta * 12.0)
     player.velocity.y = -0.2
     player.move_and_slide()
+    _animate_player_rig(delta, direction_input.length() > 0.05)
     status_label.text = "A PÉ | Explorando o canteiro • aproxime-se de uma máquina"
     var nearest := _nearest_vehicle()
     if nearest != null and player.global_position.distance_to(nearest.global_position) < 4.2:
