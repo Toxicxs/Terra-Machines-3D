@@ -251,8 +251,10 @@ func _process(delta: float) -> void:
         track_timer = 0.0
     var active_name := ["TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO"][machine_mode]
     status_label.text = "%s | Escavadeira: %d/%d | Caminhão: %d/%d" % [active_name, excavator.material_units, excavator.max_material, truck.load_units, truck.capacity]
-    if delivered > 0:
-        mission_label.text = "MATERIAL ENTREGUE: %d unidades • Continue a operação" % delivered
+    if delivered >= 20:
+        mission_label.text = "MISSÃO CONCLUÍDA • 20 unidades entregues ao caminhão!"
+    elif delivered > 0:
+        mission_label.text = "MATERIAL ENTREGUE: %d/20 unidades • Continue a operação" % delivered
     elif excavator.material_units > 0:
         mission_label.text = "CARGA NA CAÇAMBA: %d/%d • Leve ao caminhão" % [excavator.material_units, excavator.max_material]
     else:
@@ -332,6 +334,9 @@ func _unload_material() -> void:
         mission_label.text = "Aproxime a escavadeira do caminhão para descarregar"
         return
     var available_capacity := truck.capacity - truck.load_units
+    if available_capacity <= 0:
+        mission_label.text = "CAMINHÃO CHEIO • Libere espaço antes de descarregar"
+        return
     var amount := excavator.unload_amount(available_capacity)
     if amount <= 0:
         mission_label.text = "A caçamba está vazia"
