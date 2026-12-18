@@ -1471,12 +1471,12 @@ func _build_player() -> void:
     player_arm_left.position = Vector3(-0.39, 1.50, 0)
     player_arm_left.name = "LeftArmPivot"
     player_body.add_child(player_arm_left)
-    _make_limb(player_arm_left, "LeftWorkwearSleeve", 0.68, 0.115, workwear)
+    _make_limb(player_arm_left, "LeftWorkwearSleeve", 0.68, 0.115, workwear.albedo_color)
     player_arm_right = Node3D.new()
     player_arm_right.position = Vector3(0.39, 1.50, 0)
     player_arm_right.name = "RightArmPivot"
     player_body.add_child(player_arm_right)
-    _make_limb(player_arm_right, "RightWorkwearSleeve", 0.68, 0.115, workwear)
+    _make_limb(player_arm_right, "RightWorkwearSleeve", 0.68, 0.115, workwear.albedo_color)
     for side in [-1.0, 1.0]:
         var glove := MeshInstance3D.new()
         var glove_mesh := SphereMesh.new()
@@ -1892,11 +1892,11 @@ func _build_settings_panel(root: Control) -> void:
     volume_slider.min_value = 0.0
     volume_slider.max_value = 100.0
     volume_slider.step = 1.0
-    volume_slider.value = AudioServer.get_bus_volume_linear(AudioServer.get_bus_index("Master")) * 100.0
+    volume_slider.value = db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master"))) * 100.0
     volume_slider.custom_minimum_size = Vector2(0, 30)
     volume_slider.value_changed.connect(func(value: float):
         var bus := AudioServer.get_bus_index("Master")
-        AudioServer.set_bus_volume_linear(bus, value / 100.0)
+        AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(value / 100.0, 0.0001)))
     )
     content.add_child(volume_slider)
 
