@@ -72,6 +72,7 @@ func _build_world() -> void:
     for i in range(8):
         _make_box("RoadBarrier", Vector3(-12 + i * 3.4, 0.55, 5), Vector3(2.5, 1.1, 0.45), Color(0.9,0.72,0.18))
     _build_terrain_details()
+    _build_compacted_routes()
     _build_site_lighting()
 
 func _build_terrain_details() -> void:
@@ -96,6 +97,47 @@ func _build_terrain_details() -> void:
         soil_detail.roughness = 1.0
         mound.material_override = soil_detail
         add_child(mound)
+
+func _build_compacted_routes() -> void:
+    var route_segments := [
+        [Vector3(0, 0, 4), Vector3(9, 0, 9), 5.2],
+        [Vector3(9, 0, 9), Vector3(16, 0, 14), 5.8],
+        [Vector3(9, 0, 9), Vector3(1, 0, -4), 4.8],
+        [Vector3(1, 0, -4), Vector3(-14, 0, -17), 5.4],
+        [Vector3(0, 0, 4), Vector3(-10, 0, -8), 4.5]
+    ]
+    for segment in route_segments:
+        _make_compacted_strip(segment[0], segment[1], segment[2], Color(0.30, 0.225, 0.15))
+        _make_compacted_strip(segment[0], segment[1], segment[2] * 0.68, Color(0.33, 0.25, 0.17))
+    for i in range(26):
+        var pebble := MeshInstance3D.new()
+        var pebble_mesh := SphereMesh.new()
+        pebble_mesh.radius = 0.12
+        pebble_mesh.height = 0.12
+        pebble.mesh = pebble_mesh
+        var px := float(((i * 17) % 61) - 30)
+        var pz := float(((i * 23) % 57) - 28)
+        pebble.position = Vector3(px, 0.035, pz)
+        pebble.scale = Vector3(1.0 + float(i % 3) * 0.45, 0.45, 0.8 + float(i % 4) * 0.25)
+        var stone_mat := StandardMaterial3D.new()
+        stone_mat.albedo_color = Color(0.28 + float(i % 4) * 0.035, 0.25 + float(i % 3) * 0.025, 0.20)
+        stone_mat.roughness = 1.0
+        pebble.material_override = stone_mat
+        add_child(pebble)
+
+func _make_compacted_strip(start: Vector3, finish: Vector3, width: float, tint: Color) -> void:
+    var direction := finish - start
+    var strip := MeshInstance3D.new()
+    var strip_mesh := BoxMesh.new()
+    strip_mesh.size = Vector3(width, 0.025, direction.length())
+    strip.mesh = strip_mesh
+    strip.position = (start + finish) * 0.5 + Vector3(0, 0.012, 0)
+    strip.rotation.y = atan2(direction.x, direction.z)
+    var strip_mat := StandardMaterial3D.new()
+    strip_mat.albedo_color = tint
+    strip_mat.roughness = 1.0
+    strip.material_override = strip_mat
+    add_child(strip)
 
 func _build_site_lighting() -> void:
     var light_positions := [Vector3(-27, 0, 7), Vector3(27, 0, -8), Vector3(4, 0, 29)]
