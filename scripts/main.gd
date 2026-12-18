@@ -34,6 +34,7 @@ var blade_scrape_emitter: CPUParticles3D
 var blade_scrape_marks: Array[MeshInstance3D] = []
 var blade_scrape_timer := 0.0
 var excavation_marks: Array[MeshInstance3D] = []
+var pile_scoop_marks: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     _build_world()
@@ -742,6 +743,7 @@ func _scoop_material() -> void:
         scoop_dust_emitter.restart()
         scoop_dust_emitter.emitting = true
         _add_excavation_footprint()
+        _add_pile_surface_scar()
         var remaining_ratio := float(pile_remaining) / 20.0
         material_pile.scale.y = maxf(remaining_ratio, 0.04)
         material_pile.position.y = 1.2 * material_pile.scale.y
@@ -749,6 +751,33 @@ func _scoop_material() -> void:
         mission_label.text = "MATERIAL RECOLHIDO • Pilha restante: %d/20" % pile_remaining
     else:
         mission_label.text = "Abaixe a lança e feche a caçamba para recolher"
+
+func _add_pile_surface_scar() -> void:
+    if material_pile == null:
+        return
+    # Marca rasa no topo visível, acompanhando a redução da pilha.
+    var pile_top := material_pile.global_position.y + 1.2 * material_pile.scale.y
+    var scar := MeshInstance3D.new()
+    scar.name = "FreshPileScoopMark"
+    var scar_mesh := SphereMesh.new()
+    scar_mesh.radius = 0.78
+    scar_mesh.height = 0.10
+    scar.mesh = scar_mesh
+    scar.scale = Vector3(1.15, 0.18, 0.72)
+    var index := pile_scoop_marks.size()
+    var angle := float(index) * 2.399
+    var radius := 1.0 + float(index % 3) * 0.42
+    scar.position = Vector3(16.0 + cos(angle) * radius, pile_top + 0.035, 14.0 + sin(angle) * radius)
+    scar.rotation.y = angle
+    var scar_material := StandardMaterial3D.new()
+    scar_material.albedo_color = Color(0.24, 0.17, 0.105)
+    scar_material.roughness = 1.0
+    scar.material_override = scar_material
+    add_child(scar)
+    pile_scoop_marks.append(scar)
+    while pile_scoop_marks.size() > 20:
+        var oldest := pile_scoop_marks.pop_front()
+        oldest.queue_free()
 
 func _add_excavation_footprint() -> void:
     if excavator == null:
