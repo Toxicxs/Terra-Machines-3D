@@ -1977,39 +1977,6 @@ func _add_task_button(parent: HBoxContainer, caption: String, callback: Callable
     button.pressed.connect(callback)
     parent.add_child(button)
 
-retro_curl.button_down.connect(func(): _set_action("backhoe_curl", true))
-    retro_curl.button_up.connect(func(): _set_action("backhoe_curl", false))
-    hud.add_child(retro_curl)
-    var retro_open := Button.new()
-    retro_open.text = "ABRIR RETRO"
-    retro_open.position = Vector2(875, 330)
-    retro_open.custom_minimum_size = Vector2(145, 44)
-    retro_open.button_down.connect(func(): _set_action("backhoe_open", true))
-    retro_open.button_up.connect(func(): _set_action("backhoe_open", false))
-    hud.add_child(retro_open)
-    var retro_scoop := Button.new()
-    retro_scoop.text = "RECOLHER RETRO"
-    retro_scoop.position = Vector2(715, 70)
-    retro_scoop.custom_minimum_size = Vector2(155, 44)
-    retro_scoop.pressed.connect(_backhoe_scoop)
-    hud.add_child(retro_scoop)
-    var retro_dump := Button.new()
-    retro_dump.text = "DESCARREGAR RETRO"
-    retro_dump.position = Vector2(880, 70)
-    retro_dump.custom_minimum_size = Vector2(165, 44)
-    retro_dump.pressed.connect(_backhoe_dump)
-    hud.add_child(retro_dump)
-    weather_label = Label.new()
-    weather_label.position = Vector2(370, 18)
-    weather_label.add_theme_color_override("font_color", Color.WHITE)
-    weather_label.add_theme_font_size_override("font_size", 16)
-    hud.add_child(weather_label)
-    var help := Label.new()
-    help.text = "W/S: acelerar e ré   •   A/D: virar   •   Q/E: lâmina"
-    help.position = Vector2(20, 130)
-    help.add_theme_color_override("font_color", Color.WHITE)
-    hud.add_child(help)
-
 func _add_control_button(caption: String, offset: Vector2, action: String) -> void:
     var button := Button.new()
     button.text = caption
