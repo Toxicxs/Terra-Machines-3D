@@ -40,6 +40,9 @@ var on_foot := true
 var walk_input := Vector2.ZERO
 var loader: Node3D
 var service_truck: Node3D
+var grader: Node3D
+var roller: Node3D
+var articulated_truck: Node3D
 
 func _ready() -> void:
     _build_world()
@@ -413,6 +416,87 @@ func _build_equipment() -> void:
     add_child(truck)
     loader = _build_extra_vehicle("WheelLoader", Vector3(-18, 0, 12), Color(0.88, 0.58, 0.10), false)
     service_truck = _build_extra_vehicle("WaterTanker", Vector3(25, 0, -4), Color(0.16, 0.38, 0.55), true)
+    grader = _build_fleet_vehicle("MotorGrader", Vector3(-27, 0, -10), 0)
+    roller = _build_fleet_vehicle("RoadRoller", Vector3(29, 0, 15), 1)
+    articulated_truck = _build_fleet_vehicle("ArticulatedHauler", Vector3(-27, 0, 20), 2)
+
+func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
+    var vehicle := Node3D.new()
+    vehicle.name = label
+    vehicle.position = pos
+    add_child(vehicle)
+    var yellow := Color(0.82, 0.57, 0.12)
+    var dark := Color(0.13, 0.16, 0.18)
+    if kind == 0:
+        _vehicle_part(vehicle, Vector3(0, 0.72, 0.35), Vector3(2.25, 0.72, 3.0), yellow)
+        _vehicle_part(vehicle, Vector3(0, 1.55, -0.72), Vector3(1.65, 1.35, 1.55), dark)
+        _vehicle_part(vehicle, Vector3(0, 2.08, -0.72), Vector3(1.38, 0.72, 1.28), Color(0.24, 0.43, 0.52))
+        _vehicle_part(vehicle, Vector3(0, 0.55, 1.55), Vector3(2.7, 0.18, 0.22), Color(0.48, 0.50, 0.51))
+        var blade := _vehicle_part(vehicle, Vector3(0, 0.62, 0.15), Vector3(2.15, 0.20, 1.15), Color(0.55, 0.57, 0.58))
+        blade.rotation_degrees.y = -12.0
+        for side in [-1.0, 1.0]:
+            for z in [-1.25, 0.0, 1.25]:
+                var wheel := MeshInstance3D.new()
+                var wm := CylinderMesh.new()
+                wm.top_radius = 0.48
+                wm.bottom_radius = 0.48
+                wm.height = 0.28
+                wheel.mesh = wm
+                wheel.position = Vector3(side * 1.13, 0.48, z)
+                wheel.rotation_degrees.z = 90
+                var rubber := StandardMaterial3D.new()
+                rubber.albedo_color = Color(0.045, 0.05, 0.05)
+                wheel.material_override = rubber
+                vehicle.add_child(wheel)
+    elif kind == 1:
+        _vehicle_part(vehicle, Vector3(0, 0.85, 0), Vector3(2.15, 0.75, 3.5), yellow)
+        _vehicle_part(vehicle, Vector3(0, 1.55, -1.0), Vector3(1.55, 1.15, 1.45), dark)
+        _vehicle_part(vehicle, Vector3(0, 2.0, -1.0), Vector3(1.28, 0.62, 1.18), Color(0.25, 0.43, 0.52))
+        var drum := MeshInstance3D.new()
+        var drum_mesh := CylinderMesh.new()
+        drum_mesh.top_radius = 0.88
+        drum_mesh.bottom_radius = 0.88
+        drum_mesh.height = 2.0
+        drum.mesh = drum_mesh
+        drum.position = Vector3(0, 0.82, 1.45)
+        drum.rotation_degrees.z = 90
+        var steel := StandardMaterial3D.new()
+        steel.albedo_color = Color(0.48, 0.51, 0.53)
+        steel.metallic = 0.62
+        steel.roughness = 0.38
+        drum.material_override = steel
+        vehicle.add_child(drum)
+        for side in [-1.0, 1.0]:
+            var rear_wheel := MeshInstance3D.new()
+            var rw := CylinderMesh.new()
+            rw.top_radius = 0.52
+            rw.bottom_radius = 0.52
+            rw.height = 0.28
+            rear_wheel.mesh = rw
+            rear_wheel.position = Vector3(side * 1.08, 0.52, -1.15)
+            rear_wheel.rotation_degrees.z = 90
+            rear_wheel.material_override = steel
+            vehicle.add_child(rear_wheel)
+    else:
+        _vehicle_part(vehicle, Vector3(0, 1.05, 0.35), Vector3(2.7, 1.0, 4.3), Color(0.72, 0.28, 0.12))
+        _vehicle_part(vehicle, Vector3(0, 2.0, -1.15), Vector3(1.9, 1.45, 1.7), dark)
+        _vehicle_part(vehicle, Vector3(0, 2.55, -1.15), Vector3(1.55, 0.72, 1.38), Color(0.27, 0.45, 0.54))
+        _vehicle_part(vehicle, Vector3(0, 1.85, 1.75), Vector3(2.55, 0.22, 1.75), Color(0.31, 0.33, 0.34))
+        for side in [-1.0, 1.0]:
+            for z in [-1.45, 1.65]:
+                var wheel := MeshInstance3D.new()
+                var wm := CylinderMesh.new()
+                wm.top_radius = 0.78
+                wm.bottom_radius = 0.78
+                wm.height = 0.42
+                wheel.mesh = wm
+                wheel.position = Vector3(side * 1.42, 0.78, z)
+                wheel.rotation_degrees.z = 90
+                var rubber := StandardMaterial3D.new()
+                rubber.albedo_color = Color(0.045, 0.05, 0.05)
+                wheel.material_override = rubber
+                vehicle.add_child(wheel)
+    return vehicle
 
 
 func _build_player() -> void:
@@ -630,6 +714,24 @@ func _build_hud() -> void:
     tanker_select.custom_minimum_size = Vector2(135, 42)
     tanker_select.pressed.connect(func(): _select_machine(4))
     hud.add_child(tanker_select)
+    var grader_select := Button.new()
+    grader_select.text = "MOTONIVELADORA"
+    grader_select.position = Vector2(20, 295)
+    grader_select.custom_minimum_size = Vector2(150, 42)
+    grader_select.pressed.connect(func(): _select_machine(5))
+    hud.add_child(grader_select)
+    var roller_select := Button.new()
+    roller_select.text = "ROLO COMPACTADOR"
+    roller_select.position = Vector2(180, 295)
+    roller_select.custom_minimum_size = Vector2(155, 42)
+    roller_select.pressed.connect(func(): _select_machine(6))
+    hud.add_child(roller_select)
+    var hauler_select := Button.new()
+    hauler_select.text = "CAMINHÃO ARTICULADO"
+    hauler_select.position = Vector2(345, 295)
+    hauler_select.custom_minimum_size = Vector2(180, 42)
+    hauler_select.pressed.connect(func(): _select_machine(7))
+    hud.add_child(hauler_select)
     var scoop_button := Button.new()
     scoop_button.text = "RECOLHER MATERIAL"
     scoop_button.position = Vector2(20, 180)
@@ -748,7 +850,7 @@ func _process(delta: float) -> void:
             _leave_tracks()
     else:
         track_timer = 0.0
-    var active_names := ["TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO BASCULANTE", "PÁ-CARREGADEIRA", "CAMINHÃO-PIPA"]
+    var active_names := ["TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO BASCULANTE", "PÁ-CARREGADEIRA", "CAMINHÃO-PIPA", "MOTONIVELADORA", "ROLO COMPACTADOR", "CAMINHÃO ARTICULADO"]
     var active_name: String = active_names[clampi(machine_mode, 0, active_names.size() - 1)]
     status_label.text = "%s | Escavadeira: %d/%d | Caminhão: %d/%d" % [active_name, excavator.material_units, excavator.max_material, truck.load_units, truck.capacity]
     if delivered >= 20:
@@ -793,7 +895,7 @@ func _process_player_walk(delta: float) -> void:
         mission_label.text = "EXPLORAÇÃO • Caminhe pelo canteiro e visite as máquinas"
 
 func _nearest_vehicle() -> Node3D:
-    var vehicles: Array[Node3D] = [machine, excavator, truck, loader, service_truck]
+    var vehicles: Array[Node3D] = [machine, excavator, truck, loader, service_truck, grader, roller, articulated_truck]
     var nearest: Node3D
     var nearest_distance := 99999.0
     for vehicle_node in vehicles:
@@ -819,6 +921,12 @@ func _toggle_vehicle_entry() -> void:
             _select_machine(3)
         elif nearest == service_truck:
             _select_machine(4)
+        elif nearest == grader:
+            _select_machine(5)
+        elif nearest == roller:
+            _select_machine(6)
+        elif nearest == articulated_truck:
+            _select_machine(7)
         on_foot = false
         player.visible = false
         walk_input = Vector2.ZERO
@@ -905,7 +1013,7 @@ func _leave_tracks() -> void:
         oldest.queue_free()
 
 func _select_machine(index: int) -> void:
-    machine_mode = clampi(index, 0, 4)
+    machine_mode = clampi(index, 0, 7)
     match machine_mode:
         0:
             active_machine = machine
@@ -922,6 +1030,15 @@ func _select_machine(index: int) -> void:
         4:
             active_machine = service_truck
             mission_label.text = "CAMINHÃO-PIPA SELECIONADO • Explore o canteiro"
+        5:
+            active_machine = grader
+            mission_label.text = "MOTONIVELADORA SELECIONADA • Prepare o acabamento do terreno"
+        6:
+            active_machine = roller
+            mission_label.text = "ROLO COMPACTADOR SELECIONADO • Compacte as vias"
+        7:
+            active_machine = articulated_truck
+            mission_label.text = "CAMINHÃO ARTICULADO SELECIONADO • Transporte cargas pesadas"
     _update_camera(0.0)
 
 func _update_camera(delta: float) -> void:
