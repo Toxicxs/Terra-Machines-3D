@@ -518,46 +518,153 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
     return vehicle
 
 
+func _make_limb(parent: Node3D, limb_name: String, length: float, radius: float, tint: Color) -> MeshInstance3D:
+    var limb := MeshInstance3D.new()
+    limb.name = limb_name
+    var capsule := CapsuleMesh.new()
+    capsule.radius = radius
+    capsule.height = length
+    limb.mesh = capsule
+    limb.position.y = -length * 0.5
+    var material := StandardMaterial3D.new()
+    material.albedo_color = tint
+    material.roughness = 0.82
+    limb.material_override = material
+    parent.add_child(limb)
+    return limb
+
 func _build_player() -> void:
     player = CharacterBody3D.new()
     player.name = "PlayerCharacter"
     player.position = Vector3(2.5, 0.15, 8.0)
-    var body := MeshInstance3D.new()
-    var capsule := CapsuleMesh.new()
-    capsule.radius = 0.34
-    capsule.height = 1.65
-    body.mesh = capsule
-    body.position.y = 0.85
-    var skin := StandardMaterial3D.new()
-    skin.albedo_color = Color(0.78, 0.48, 0.29)
-    body.material_override = skin
-    player.add_child(body)
+    player_body = Node3D.new()
+    player_body.name = "AnimatedHumanRig"
+    player.add_child(player_body)
+    var torso := MeshInstance3D.new()
+    var torso_mesh := CapsuleMesh.new()
+    torso_mesh.radius = 0.32
+    torso_mesh.height = 0.92
+    torso.mesh = torso_mesh
+    torso.position.y = 1.12
+    var shirt := StandardMaterial3D.new()
+    shirt.albedo_color = Color(0.88, 0.42, 0.08)
+    shirt.roughness = 0.86
+    torso.material_override = shirt
+    player_body.add_child(torso)
+    var vest := MeshInstance3D.new()
+    var vest_mesh := BoxMesh.new()
+    vest_mesh.size = Vector3(0.58, 0.52, 0.12)
+    vest.mesh = vest_mesh
+    vest.position = Vector3(0, 1.16, -0.255)
+    var vest_mat := StandardMaterial3D.new()
+    vest_mat.albedo_color = Color(0.94, 0.72, 0.12)
+    vest.material_override = vest_mat
+    player_body.add_child(vest)
     var head := MeshInstance3D.new()
     var head_mesh := SphereMesh.new()
     head_mesh.radius = 0.23
     head_mesh.height = 0.46
     head.mesh = head_mesh
-    head.position = Vector3(0, 1.78, 0)
+    head.position = Vector3(0, 1.83, 0)
+    var skin := StandardMaterial3D.new()
+    skin.albedo_color = Color(0.68, 0.42, 0.27)
     head.material_override = skin
-    player.add_child(head)
+    player_body.add_child(head)
     var helmet := MeshInstance3D.new()
     var helmet_mesh := SphereMesh.new()
     helmet_mesh.radius = 0.26
     helmet_mesh.height = 0.18
     helmet.mesh = helmet_mesh
-    helmet.position = Vector3(0, 1.98, 0)
+    helmet.position = Vector3(0, 2.02, 0)
     var helmet_mat := StandardMaterial3D.new()
     helmet_mat.albedo_color = Color(0.95, 0.62, 0.08)
     helmet.material_override = helmet_mat
-    player.add_child(helmet)
+    player_body.add_child(helmet)
+    var pants := Color(0.12, 0.19, 0.25)
+    player_leg_left = Node3D.new()
+    player_leg_left.position = Vector3(-0.17, 0.76, 0)
+    player_leg_left.name = "LeftLegPivot"
+    player_body.add_child(player_leg_left)
+    _make_limb(player_leg_left, "LeftLeg", 0.78, 0.14, pants)
+    player_leg_right = Node3D.new()
+    player_leg_right.position = Vector3(0.17, 0.76, 0)
+    player_leg_right.name = "RightLegPivot"
+    player_body.add_child(player_leg_right)
+    _make_limb(player_leg_right, "RightLeg", 0.78, 0.14, pants)
+    player_arm_left = Node3D.new()
+    player_arm_left.position = Vector3(-0.39, 1.48, 0)
+    player_arm_left.name = "LeftArmPivot"
+    player_body.add_child(player_arm_left)
+    _make_limb(player_arm_left, "LeftArm", 0.72, 0.105, shirt.albedo_color)
+    player_arm_right = Node3D.new()
+    player_arm_right.position = Vector3(0.39, 1.48, 0)
+    player_arm_right.name = "RightArmPivot"
+    player_body.add_child(player_arm_right)
+    _make_limb(player_arm_right, "RightArm", 0.72, 0.105, shirt.albedo_color)
     var collision := CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
     shape.radius = 0.32
-    shape.height = 1.7
+    shape.height = 1.85
     collision.shape = shape
-    collision.position.y = 0.88
+    collision.position.y = 0.94
     player.add_child(collision)
     add_child(player)
+
+func _build_loader_tools() -> void:
+    loader_boom = Node3D.new()
+    loader_boom.name = "LoaderLiftArms"
+    loader_boom.position = Vector3(0, 1.0, -1.45)
+    loader.add_child(loader_boom)
+    _vehicle_part(loader_boom, Vector3(-0.78, 0.12, -0.72), Vector3(0.22, 0.24, 2.0), Color(0.24, 0.27, 0.28))
+    _vehicle_part(loader_boom, Vector3(0.78, 0.12, -0.72), Vector3(0.22, 0.24, 2.0), Color(0.24, 0.27, 0.28))
+    loader_bucket = Node3D.new()
+    loader_bucket.name = "LoaderBucketPivot"
+    loader_bucket.position = Vector3(0, -0.48, -1.72)
+    loader_boom.add_child(loader_bucket)
+    _vehicle_part(loader_bucket, Vector3(0, -0.12, -0.12), Vector3(1.72, 0.42, 0.9), Color(0.48, 0.51, 0.52))
+    _vehicle_part(loader_bucket, Vector3(0, 0.12, 0.25), Vector3(1.78, 0.12, 0.12), Color(0.32, 0.34, 0.35))
+    for side in [-1.0, 1.0]:
+        _vehicle_part(loader_bucket, Vector3(side * 0.82, 0.02, -0.1), Vector3(0.12, 0.55, 0.88), Color(0.42, 0.45, 0.46))
+
+func _build_water_spray() -> void:
+    water_particles = CPUParticles3D.new()
+    water_particles.name = "WaterSpray"
+    water_particles.position = Vector3(0, 0.85, 2.45)
+    water_particles.amount = 72
+    water_particles.lifetime = 0.85
+    water_particles.emitting = false
+    water_particles.direction = Vector3(0, -0.35, 1)
+    water_particles.spread = 24.0
+    water_particles.gravity = Vector3(0, -4.5, 0)
+    water_particles.initial_velocity_min = 5.0
+    water_particles.initial_velocity_max = 8.0
+    water_particles.scale_amount_min = 0.035
+    water_particles.scale_amount_max = 0.075
+    var water_mat := StandardMaterial3D.new()
+    water_mat.albedo_color = Color(0.48, 0.72, 0.88, 0.72)
+    water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    water_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    water_particles.material = water_mat
+    service_truck.add_child(water_particles)
+
+func _animate_player_rig(delta: float, moving: bool) -> void:
+    var speed := Vector2(player.velocity.x, player.velocity.z).length()
+    if moving and speed > 0.15:
+        player_walk_phase += delta * (5.5 + speed * 1.35)
+        var swing := sin(player_walk_phase) * 0.62
+        player_leg_left.rotation.x = swing
+        player_leg_right.rotation.x = -swing
+        player_arm_left.rotation.x = -swing * 0.72
+        player_arm_right.rotation.x = swing * 0.72
+        player_body.position.y = absf(cos(player_walk_phase * 2.0)) * 0.035
+        player_body.rotation.z = sin(player_walk_phase) * 0.025
+    else:
+        player_leg_left.rotation.x = move_toward(player_leg_left.rotation.x, 0.0, delta * 5.0)
+        player_leg_right.rotation.x = move_toward(player_leg_right.rotation.x, 0.0, delta * 5.0)
+        player_arm_left.rotation.x = move_toward(player_arm_left.rotation.x, 0.0, delta * 5.0)
+        player_arm_right.rotation.x = move_toward(player_arm_right.rotation.x, 0.0, delta * 5.0)
+        player_body.position.y = move_toward(player_body.position.y, 0.0, delta * 0.2)
+        player_body.rotation.z = move_toward(player_body.rotation.z, 0.0, delta * 0.15)
 
 func _build_extra_vehicle(label: String, pos: Vector3, tint: Color, tanker: bool) -> Node3D:
     var vehicle := Node3D.new()
