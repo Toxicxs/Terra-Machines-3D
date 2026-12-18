@@ -33,6 +33,7 @@ var blade_axis := 0.0
 var blade_scrape_emitter: CPUParticles3D
 var blade_scrape_marks: Array[MeshInstance3D] = []
 var blade_scrape_timer := 0.0
+var excavation_marks: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     _build_world()
@@ -740,6 +741,7 @@ func _scoop_material() -> void:
         machine_audio.play_scoop()
         scoop_dust_emitter.restart()
         scoop_dust_emitter.emitting = true
+        _add_excavation_footprint()
         var remaining_ratio := float(pile_remaining) / 20.0
         material_pile.scale.y = maxf(remaining_ratio, 0.04)
         material_pile.position.y = 1.2 * material_pile.scale.y
@@ -747,6 +749,45 @@ func _scoop_material() -> void:
         mission_label.text = "MATERIAL RECOLHIDO • Pilha restante: %d/20" % pile_remaining
     else:
         mission_label.text = "Abaixe a lança e feche a caçamba para recolher"
+
+func _add_excavation_footprint() -> void:
+    if excavator == null:
+        return
+    var bucket_world := excavator.bucket_pivot.global_position
+    var footprint := MeshInstance3D.new()
+    footprint.name = "ExcavationFootprint"
+    var footprint_mesh := SphereMesh.new()
+    footprint_mesh.radius = 0.72
+    footprint_mesh.height = 0.12
+    footprint.mesh = footprint_mesh
+    footprint.scale = Vector3(1.0, 0.12, 0.72)
+    footprint.position = Vector3(bucket_world.x, 0.018, bucket_world.z)
+    var soil_material := StandardMaterial3D.new()
+    soil_material.albedo_color = Color(0.22, 0.155, 0.095, 0.94)
+    soil_material.roughness = 1.0
+    footprint.material_override = soil_material
+    add_child(footprint)
+    excavation_marks.append(footprint)
+    # Pequenos torrões soltos ao redor da área recém-escavada.
+    for clump_index in range(3):
+        var clump := MeshInstance3D.new()
+        clump.name = "LooseSoilClump"
+        var clump_mesh := SphereMesh.new()
+        clump_mesh.radius = 0.16
+        clump_mesh.height = 0.12
+        clump.mesh = clump_mesh
+        var side_offset := (float(clump_index) - 1.0) * 0.48
+        clump.position = Vector3(bucket_world.x + side_offset, 0.075, bucket_world.z + 0.42 + float(clump_index % 2) * 0.22)
+        clump.scale = Vector3(1.0, 0.55, 0.8)
+        var clump_material := StandardMaterial3D.new()
+        clump_material.albedo_color = Color(0.42, 0.29, 0.17)
+        clump_material.roughness = 1.0
+        clump.material_override = clump_material
+        add_child(clump)
+        excavation_marks.append(clump)
+    while excavation_marks.size() > 72:
+        var oldest := excavation_marks.pop_front()
+        oldest.queue_free()
 
 func _unload_truck_cargo() -> void:
     if active_machine != truck:
