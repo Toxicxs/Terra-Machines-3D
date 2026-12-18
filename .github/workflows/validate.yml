@@ -19,6 +19,20 @@ jobs:
           version: 4.3.0
           use-dotnet: false
       - name: Import project
-        run: godot --headless --editor --path . --quit
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/godot-import.log; then
+            echo 'Godot import reported script errors.'
+            exit 1
+          fi
       - name: Run main scene smoke test
-        run: timeout 30s godot --headless --path . --quit-after 5
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path . --quit-after 5 2>&1 | tee /tmp/godot-smoke.log
+          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/godot-smoke.log; then
+            echo 'Godot smoke test reported script errors.'
+            exit 1
+          fi
