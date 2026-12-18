@@ -4,6 +4,7 @@ class_name MaterialTruck
 var load_units := 0
 var capacity := 12
 var cargo_visual: MeshInstance3D
+var cargo_tween: Tween
 
 func _ready() -> void:
     cargo_visual = MeshInstance3D.new()
@@ -17,6 +18,7 @@ func _ready() -> void:
     cargo_visual.material_override = cargo_mat
     add_child(cargo_visual)
     cargo_visual.visible = false
+    cargo_visual.scale = Vector3(1.0, 0.01, 1.0)
     _part(Vector3(0,0.75,0), Vector3(2.5,0.8,4.2), Color(0.16,0.32,0.48))
     _part(Vector3(0,1.45,0.65), Vector3(2.35,0.9,2.5), Color(0.18,0.38,0.56))
     _part(Vector3(0,1.25,-1.25), Vector3(2.45,0.5,1.3), Color(0.55,0.34,0.16))
@@ -51,6 +53,15 @@ func receive_material(amount: int) -> int:
     var accepted := mini(amount, capacity - load_units)
     load_units += accepted
     cargo_visual.visible = load_units > 0
-    cargo_visual.scale.y = 1.0 + float(load_units) / float(capacity) * 2.0
-    cargo_visual.position.y = 1.95 + float(load_units) / float(capacity) * 0.2
+    var fill_ratio := float(load_units) / float(capacity)
+    var target_scale := Vector3(1.0, 0.01 + fill_ratio * 3.0, 1.0)
+    var target_position := Vector3(0, 1.95 + fill_ratio * 0.2, 0.65)
+    if cargo_tween != null and cargo_tween.is_running():
+        cargo_tween.kill()
+    cargo_tween = create_tween()
+    cargo_tween.set_parallel(true)
+    cargo_tween.set_trans(Tween.TRANS_BACK)
+    cargo_tween.set_ease(Tween.EASE_OUT)
+    cargo_tween.tween_property(cargo_visual, "scale", target_scale, 0.32)
+    cargo_tween.tween_property(cargo_visual, "position", target_position, 0.32)
     return accepted
