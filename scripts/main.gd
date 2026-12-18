@@ -60,6 +60,24 @@ var water_spraying := false
 var water_level := 100.0
 var water_timer := 0.0
 var wet_ground_marks: Array[MeshInstance3D] = []
+var backhoe: Node3D
+var backhoe_boom: Node3D
+var backhoe_stick: Node3D
+var backhoe_bucket: Node3D
+var backhoe_boom_axis := 0.0
+var backhoe_bucket_axis := 0.0
+var backhoe_load := 0
+var backhoe_fill: MeshInstance3D
+var world_environment: WorldEnvironment
+var world_sun: DirectionalLight3D
+var moon_visual: MeshInstance3D
+var cloud_nodes: Array[Node3D] = []
+var wind_nodes: Array[Node3D] = []
+var climate_time_minutes := 480.0
+var wind_clock := 0.0
+var wind_strength := 0.38
+var weather_label: Label
+var mud_patches: Array[Vector3] = []
 
 func _ready() -> void:
     _build_world()
@@ -78,17 +96,39 @@ func _build_world() -> void:
     var env := WorldEnvironment.new()
     var environment := Environment.new()
     environment.background_mode = Environment.BG_SKY
-    environment.sky = Sky.new()
+    var sky := Sky.new()
+    var sky_material := ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color(0.18, 0.38, 0.68)
+    sky_material.sky_horizon_color = Color(0.72, 0.78, 0.84)
+    sky_material.ground_bottom_color = Color(0.12, 0.13, 0.15)
+    sky_material.ground_horizon_color = Color(0.42, 0.46, 0.48)
+    sky.sky_material = sky_material
+    environment.sky = sky
+    world_environment = env
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color(0.72, 0.78, 0.85)
     environment.ambient_light_energy = 0.8
     env.environment = environment
     add_child(env)
     var sun := DirectionalLight3D.new()
+    world_sun = sun
     sun.rotation_degrees = Vector3(-48, -32, 0)
     sun.light_energy = 1.25
     sun.shadow_enabled = true
     add_child(sun)
+    moon_visual = MeshInstance3D.new()
+    moon_visual.name = "NightMoon"
+    var moon_mesh := SphereMesh.new()
+    moon_mesh.radius = 2.0
+    moon_mesh.height = 4.0
+    moon_visual.mesh = moon_mesh
+    var moon_mat := StandardMaterial3D.new()
+    moon_mat.albedo_color = Color(0.76, 0.81, 0.9)
+    moon_mat.emission_enabled = true
+    moon_mat.emission = Color(0.28, 0.32, 0.42)
+    moon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    moon_visual.material_override = moon_mat
+    add_child(moon_visual)
     var ground := MeshInstance3D.new()
     var plane := PlaneMesh.new()
     plane.size = Vector2(180, 180)
@@ -122,6 +162,8 @@ func _build_world() -> void:
     _build_site_signage()
     _build_industrial_props()
     _build_ground_surface_details()
+    _build_weather_objects()
+    _build_mud_areas()
 
 func _build_perimeter_fences() -> void:
     var fence_mat := Color(0.28, 0.31, 0.32)
@@ -168,6 +210,7 @@ func _build_vegetation() -> void:
         leaf_mat.roughness = 1.0
         crown.material_override = leaf_mat
         add_child(crown)
+        wind_nodes.append(crown)
     var bush_positions := [Vector3(-30, 0.45, -5), Vector3(-33, 0.4, 4), Vector3(31, 0.4, -4), Vector3(33, 0.4, 8), Vector3(-27, 0.4, 25), Vector3(28, 0.4, 25), Vector3(-18, 0.4, 33), Vector3(17, 0.4, 34)]
     for i in range(bush_positions.size()):
         var bush := MeshInstance3D.new()
@@ -190,6 +233,7 @@ func _build_vegetation() -> void:
         var tuft := _make_box("DryGrassTuft", Vector3(gx, 0.16, gz), Vector3(0.07, 0.32, 0.07), Color(0.42, 0.39, 0.20))
         tuft.rotation_degrees.z = float((i * 37) % 35) - 17.0
         tuft.rotation_degrees.y = float((i * 53) % 180)
+        wind_nodes.append(tuft)
 
 func _build_site_signage() -> void:
     _make_box("WarningSignPost", Vector3(-25, 1.35, -25), Vector3(0.14, 2.7, 0.14), Color(0.24, 0.26, 0.27))
@@ -439,6 +483,7 @@ func _build_equipment() -> void:
     articulated_truck = _build_fleet_vehicle("ArticulatedHauler", Vector3(-27, 0, 20), 2)
     _build_loader_tools()
     _build_water_spray()
+    backhoe = _build_backhoe()
 
 func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
     var vehicle := Node3D.new()
@@ -905,6 +950,57 @@ func _build_hud() -> void:
     truck_unload_button.custom_minimum_size = Vector2(230, 44)
     truck_unload_button.pressed.connect(_unload_truck_cargo)
     hud.add_child(truck_unload_button)
+    var backhoe_select := Button.new()
+    backhoe_select.text = "RETROESCAVADEIRA"
+    backhoe_select.position = Vector2(535, 295)
+    backhoe_select.custom_minimum_size = Vector2(165, 42)
+    backhoe_select.pressed.connect(func(): _select_machine(8))
+    hud.add_child(backhoe_select)
+    var retro_raise := Button.new()
+    retro_raise.text = "LANÇA RETRO ▲"
+    retro_raise.position = Vector2(875, 180)
+    retro_raise.custom_minimum_size = Vector2(145, 44)
+    retro_raise.button_down.connect(func(): _set_action("backhoe_raise", true))
+    retro_raise.button_up.connect(func(): _set_action("backhoe_raise", false))
+    hud.add_child(retro_raise)
+    var retro_lower := Button.new()
+    retro_lower.text = "LANÇA RETRO ▼"
+    retro_lower.position = Vector2(875, 230)
+    retro_lower.custom_minimum_size = Vector2(145, 44)
+    retro_lower.button_down.connect(func(): _set_action("backhoe_lower", true))
+    retro_lower.button_up.connect(func(): _set_action("backhoe_lower", false))
+    hud.add_child(retro_lower)
+    var retro_curl := Button.new()
+    retro_curl.text = "CAÇAMBA RETRO"
+    retro_curl.position = Vector2(875, 280)
+    retro_curl.custom_minimum_size = Vector2(145, 44)
+    retro_curl.button_down.connect(func(): _set_action("backhoe_curl", true))
+    retro_curl.button_up.connect(func(): _set_action("backhoe_curl", false))
+    hud.add_child(retro_curl)
+    var retro_open := Button.new()
+    retro_open.text = "ABRIR RETRO"
+    retro_open.position = Vector2(875, 330)
+    retro_open.custom_minimum_size = Vector2(145, 44)
+    retro_open.button_down.connect(func(): _set_action("backhoe_open", true))
+    retro_open.button_up.connect(func(): _set_action("backhoe_open", false))
+    hud.add_child(retro_open)
+    var retro_scoop := Button.new()
+    retro_scoop.text = "RECOLHER RETRO"
+    retro_scoop.position = Vector2(715, 70)
+    retro_scoop.custom_minimum_size = Vector2(155, 44)
+    retro_scoop.pressed.connect(_backhoe_scoop)
+    hud.add_child(retro_scoop)
+    var retro_dump := Button.new()
+    retro_dump.text = "DESCARREGAR RETRO"
+    retro_dump.position = Vector2(880, 70)
+    retro_dump.custom_minimum_size = Vector2(165, 44)
+    retro_dump.pressed.connect(_backhoe_dump)
+    hud.add_child(retro_dump)
+    weather_label = Label.new()
+    weather_label.position = Vector2(370, 18)
+    weather_label.add_theme_color_override("font_color", Color.WHITE)
+    weather_label.add_theme_font_size_override("font_size", 16)
+    hud.add_child(weather_label)
     var help := Label.new()
     help.text = "W/S: acelerar e ré   •   A/D: virar   •   Q/E: lâmina"
     help.position = Vector2(20, 130)
@@ -940,12 +1036,17 @@ func _set_action(action: String, pressed: bool) -> void:
         "loader_lower": loader_boom_axis = 1.0 if pressed else 0.0
         "loader_curl": loader_bucket_axis = 1.0 if pressed else 0.0
         "loader_open": loader_bucket_axis = -1.0 if pressed else 0.0
+        "backhoe_raise": backhoe_boom_axis = -1.0 if pressed else 0.0
+        "backhoe_lower": backhoe_boom_axis = 1.0 if pressed else 0.0
+        "backhoe_curl": backhoe_bucket_axis = 1.0 if pressed else 0.0
+        "backhoe_open": backhoe_bucket_axis = -1.0 if pressed else 0.0
         "walk_forward": walk_input.y = -1.0 if pressed else 0.0
         "walk_back": walk_input.y = 1.0 if pressed else 0.0
         "walk_left": walk_input.x = -1.0 if pressed else 0.0
         "walk_right": walk_input.x = 1.0 if pressed else 0.0
 
 func _process(delta: float) -> void:
+    _update_climate(delta)
     if on_foot:
         _process_player_walk(delta)
         _update_camera(delta)
@@ -966,6 +1067,9 @@ func _process(delta: float) -> void:
     var turn := steering_value if absf(steering_value) > 0.01 else key_steer
     var applied_drive := drive
     var applied_turn := turn
+    if active_machine != machine and _is_in_mud(active_machine.global_position):
+        applied_drive *= 0.42
+        mission_label.text = "ATOLHEIRO • Rodas perdendo tração, recue devagar"
     var blade_input := blade_axis
     if absf(blade_input) < 0.01:
         if Input.is_key_pressed(KEY_Q):
@@ -987,6 +1091,7 @@ func _process(delta: float) -> void:
         active_machine.translate(Vector3(0, 0, -applied_drive * 7.0 * delta))
     machine_audio.set_engine_state(machine_mode, applied_drive, active_machine.global_position)
     _animate_loader_tools(delta)
+    _animate_backhoe(delta)
     if active_machine == service_truck and water_spraying and water_level > 0.0:
         water_particles.emitting = true
         water_level = maxf(0.0, water_level - delta * 2.2)
@@ -1014,6 +1119,9 @@ func _process(delta: float) -> void:
     excavator.cab_turn_input = applied_turn if active_machine == excavator else 0.0
     excavator.boom_input = arm_axis if active_machine == excavator else 0.0
     excavator.bucket_input = bucket_axis if active_machine == excavator else 0.0
+    if active_machine != backhoe:
+        backhoe_boom_axis = 0.0
+        backhoe_bucket_axis = 0.0
     _update_camera(delta)
     if absf(applied_drive) > 0.12:
         track_timer += delta
@@ -1022,7 +1130,7 @@ func _process(delta: float) -> void:
             _leave_tracks()
     else:
         track_timer = 0.0
-    var active_names := ["TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO BASCULANTE", "PÁ-CARREGADEIRA", "CAMINHÃO-PIPA", "MOTONIVELADORA", "ROLO COMPACTADOR", "CAMINHÃO ARTICULADO"]
+    var active_names := ["TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO BASCULANTE", "PÁ-CARREGADEIRA", "CAMINHÃO-PIPA", "MOTONIVELADORA", "ROLO COMPACTADOR", "CAMINHÃO ARTICULADO", "RETROESCAVADEIRA"]
     var active_name: String = active_names[clampi(machine_mode, 0, active_names.size() - 1)]
     status_label.text = "%s | Escavadeira: %d/%d | Caminhão: %d/%d" % [active_name, excavator.material_units, excavator.max_material, truck.load_units, truck.capacity]
     if delivered >= 20:
@@ -1153,7 +1261,7 @@ func _process_player_walk(delta: float) -> void:
         mission_label.text = "EXPLORAÇÃO • Caminhe pelo canteiro e visite as máquinas"
 
 func _nearest_vehicle() -> Node3D:
-    var vehicles: Array[Node3D] = [machine, excavator, truck, loader, service_truck, grader, roller, articulated_truck]
+    var vehicles: Array[Node3D] = [machine, excavator, truck, loader, service_truck, grader, roller, articulated_truck, backhoe]
     var nearest: Node3D
     var nearest_distance := 99999.0
     for vehicle_node in vehicles:
@@ -1185,6 +1293,8 @@ func _toggle_vehicle_entry() -> void:
             _select_machine(6)
         elif nearest == articulated_truck:
             _select_machine(7)
+        elif nearest == backhoe:
+            _select_machine(8)
         var entry_side := -1.0 if nearest == excavator or nearest == loader else 1.0
         var entry_offset := nearest.global_transform.basis.x * entry_side * 1.45 + nearest.global_transform.basis.z * 0.45
         player.global_position = nearest.global_position + entry_offset + Vector3(0, 0.08, 0)
@@ -1203,6 +1313,8 @@ func _toggle_vehicle_entry() -> void:
         on_foot = true
         water_spraying = false
         water_particles.emitting = false
+        backhoe_boom_axis = 0.0
+        backhoe_bucket_axis = 0.0
         active_machine = null
         throttle_value = 0.0
         steering_value = 0.0
@@ -1304,6 +1416,9 @@ func _select_machine(index: int) -> void:
         7:
             active_machine = articulated_truck
             mission_label.text = "CAMINHÃO ARTICULADO SELECIONADO • Transporte cargas pesadas"
+        8:
+            active_machine = backhoe
+            mission_label.text = "RETROESCAVADEIRA • Use a lança traseira para escavar e carregar"
     _update_camera(0.0)
 
 func _update_camera(delta: float) -> void:
