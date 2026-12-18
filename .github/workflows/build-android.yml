@@ -65,7 +65,9 @@ jobs:
         run: |
           set -o pipefail
           godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
-          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/godot-import.log; then
+          # O backend dummy do --headless pode emitir este aviso ao consultar superfícies 3D.
+          # Não é falha GDScript; erros de script e outros erros continuam bloqueando.
+          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-import.log || grep -F 'ERROR:' /tmp/godot-import.log | grep -vF 'ERROR: Parameter "m" is null.'; then
             echo "Godot import reported script errors; refusing to export APK."
             exit 1
           fi
@@ -75,7 +77,8 @@ jobs:
         run: |
           set -o pipefail
           timeout 30s godot --headless --path . --quit-after 5 2>&1 | tee /tmp/godot-smoke.log
-          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/godot-smoke.log; then
+          # Ignora somente o falso positivo conhecido do backend dummy do --headless.
+          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-smoke.log || grep -F 'ERROR:' /tmp/godot-smoke.log | grep -vF 'ERROR: Parameter "m" is null.'; then
             echo "Main scene reported script errors; refusing to export APK."
             exit 1
           fi
