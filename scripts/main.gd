@@ -74,6 +74,118 @@ func _build_world() -> void:
     _build_terrain_details()
     _build_compacted_routes()
     _build_site_lighting()
+    _build_perimeter_fences()
+    _build_vegetation()
+    _build_site_signage()
+    _build_industrial_props()
+
+func _build_perimeter_fences() -> void:
+    var fence_mat := Color(0.28, 0.31, 0.32)
+    for x in range(-40, 41, 5):
+        _make_box("FencePost", Vector3(float(x), 1.0, -39.0), Vector3(0.18, 2.0, 0.18), fence_mat)
+        _make_box("FencePost", Vector3(float(x), 1.0, 39.0), Vector3(0.18, 2.0, 0.18), fence_mat)
+    for z in range(-34, 35, 5):
+        _make_box("FencePost", Vector3(-41.0, 1.0, float(z)), Vector3(0.18, 2.0, 0.18), fence_mat)
+        _make_box("FencePost", Vector3(41.0, 1.0, float(z)), Vector3(0.18, 2.0, 0.18), fence_mat)
+    for x in range(-40, 40, 5):
+        for y in [0.55, 1.45]:
+            _make_box("FenceRail", Vector3(float(x) + 2.5, y, -39.0), Vector3(5.0, 0.12, 0.12), fence_mat)
+            _make_box("FenceRail", Vector3(float(x) + 2.5, y, 39.0), Vector3(5.0, 0.12, 0.12), fence_mat)
+    for z in range(-34, 34, 5):
+        for y in [0.55, 1.45]:
+            _make_box("FenceRail", Vector3(-41.0, y, float(z) + 2.5), Vector3(0.12, 0.12, 5.0), fence_mat)
+            _make_box("FenceRail", Vector3(41.0, y, float(z) + 2.5), Vector3(0.12, 0.12, 5.0), fence_mat)
+
+func _build_vegetation() -> void:
+    var tree_positions := [Vector3(-34, 0, -29), Vector3(-36, 0, 27), Vector3(34, 0, -31), Vector3(36, 0, 29), Vector3(-25, 0, 35), Vector3(24, 0, 35)]
+    for i in range(tree_positions.size()):
+        var p: Vector3 = tree_positions[i]
+        var trunk := MeshInstance3D.new()
+        var trunk_mesh := CylinderMesh.new()
+        trunk_mesh.top_radius = 0.18
+        trunk_mesh.bottom_radius = 0.28
+        trunk_mesh.height = 2.0
+        trunk.mesh = trunk_mesh
+        trunk.position = p + Vector3(0, 1.0, 0)
+        var trunk_mat := StandardMaterial3D.new()
+        trunk_mat.albedo_color = Color(0.25, 0.17, 0.10)
+        trunk_mat.roughness = 1.0
+        trunk.material_override = trunk_mat
+        add_child(trunk)
+        var crown := MeshInstance3D.new()
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = 1.45
+        crown_mesh.height = 2.7
+        crown.mesh = crown_mesh
+        crown.position = p + Vector3(0, 2.55, 0)
+        crown.scale = Vector3(1.0 + float(i % 2) * 0.18, 1.0, 0.9)
+        var leaf_mat := StandardMaterial3D.new()
+        leaf_mat.albedo_color = Color(0.19 + float(i % 3) * 0.025, 0.29 + float(i % 2) * 0.035, 0.15)
+        leaf_mat.roughness = 1.0
+        crown.material_override = leaf_mat
+        add_child(crown)
+    var bush_positions := [Vector3(-30, 0.45, -5), Vector3(-33, 0.4, 4), Vector3(31, 0.4, -4), Vector3(33, 0.4, 8), Vector3(-27, 0.4, 25), Vector3(28, 0.4, 25), Vector3(-18, 0.4, 33), Vector3(17, 0.4, 34)]
+    for i in range(bush_positions.size()):
+        var bush := MeshInstance3D.new()
+        var bush_mesh := SphereMesh.new()
+        bush_mesh.radius = 0.8
+        bush_mesh.height = 1.2
+        bush.mesh = bush_mesh
+        bush.position = bush_positions[i]
+        bush.scale = Vector3(1.4, 0.7, 1.0)
+        var bush_mat := StandardMaterial3D.new()
+        bush_mat.albedo_color = Color(0.20, 0.27 + float(i % 3) * 0.025, 0.13)
+        bush_mat.roughness = 1.0
+        bush.material_override = bush_mat
+        add_child(bush)
+    for i in range(18):
+        var gx := float(((i * 19) % 67) - 33)
+        var gz := float(((i * 13) % 65) - 32)
+        if absf(gx) < 22.0 and absf(gz) < 22.0:
+            continue
+        var tuft := _make_box("DryGrassTuft", Vector3(gx, 0.16, gz), Vector3(0.07, 0.32, 0.07), Color(0.42, 0.39, 0.20))
+        tuft.rotation_degrees.z = float((i * 37) % 35) - 17.0
+        tuft.rotation_degrees.y = float((i * 53) % 180)
+
+func _build_site_signage() -> void:
+    _make_box("WarningSignPost", Vector3(-25, 1.35, -25), Vector3(0.14, 2.7, 0.14), Color(0.24, 0.26, 0.27))
+    _make_box("WarningSignBoard", Vector3(-25, 2.45, -25), Vector3(2.5, 1.15, 0.16), Color(0.92, 0.68, 0.12))
+    _make_box("WarningSignStripeA", Vector3(-25.55, 2.45, -24.90), Vector3(0.18, 0.85, 0.035), Color(0.12, 0.13, 0.13))
+    _make_box("WarningSignStripeB", Vector3(-24.45, 2.45, -24.90), Vector3(0.18, 0.85, 0.035), Color(0.12, 0.13, 0.13))
+    _make_box("SiteSignPost", Vector3(24, 1.2, -27), Vector3(0.16, 2.4, 0.16), Color(0.24, 0.26, 0.27))
+    _make_box("SiteSignBoard", Vector3(24, 2.15, -27), Vector3(3.2, 0.9, 0.18), Color(0.16, 0.29, 0.34))
+
+func _build_industrial_props() -> void:
+    for i in range(4):
+        var x := -11.0 + float(i) * 2.0
+        var barrel := MeshInstance3D.new()
+        var barrel_mesh := CylinderMesh.new()
+        barrel_mesh.top_radius = 0.42
+        barrel_mesh.bottom_radius = 0.42
+        barrel_mesh.height = 1.15
+        barrel.mesh = barrel_mesh
+        barrel.position = Vector3(x, 0.58, -29.0)
+        var barrel_mat := StandardMaterial3D.new()
+        barrel_mat.albedo_color = Color(0.68, 0.30 + float(i % 2) * 0.08, 0.08)
+        barrel_mat.metallic = 0.22
+        barrel_mat.roughness = 0.72
+        barrel.material_override = barrel_mat
+        add_child(barrel)
+        _make_box("BarrelBand", Vector3(x, 0.38, -29.0), Vector3(0.86, 0.10, 0.86), Color(0.20, 0.22, 0.23))
+    for i in range(3):
+        var cone_x := -22.0 + float(i) * 2.0
+        var cone := MeshInstance3D.new()
+        var cone_mesh := CylinderMesh.new()
+        cone_mesh.top_radius = 0.04
+        cone_mesh.bottom_radius = 0.34
+        cone_mesh.height = 0.85
+        cone.mesh = cone_mesh
+        cone.position = Vector3(cone_x, 0.43, -20.0)
+        var cone_mat := StandardMaterial3D.new()
+        cone_mat.albedo_color = Color(0.95, 0.32, 0.06)
+        cone_mat.roughness = 0.85
+        cone.material_override = cone_mat
+        add_child(cone)
 
 func _build_terrain_details() -> void:
     var mound_positions := [
