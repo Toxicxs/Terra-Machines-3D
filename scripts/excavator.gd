@@ -16,6 +16,8 @@ var cab_pivot: Node3D
 var cab_turn_input := 0.0
 var boom_piston_bodies: Array[MeshInstance3D] = []
 var boom_piston_rods: Array[MeshInstance3D] = []
+var bucket_piston_bodies: Array[MeshInstance3D] = []
+var bucket_piston_rods: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     _build_body()
@@ -85,6 +87,27 @@ func _build_arm() -> void:
     arm_pivot.add_child(bucket_pivot)
     _box(bucket_pivot, Vector3(0,-0.28,0.35), Vector3(0.95,0.45,0.85), Color(0.28,0.3,0.31))
     _box(bucket_pivot, Vector3(0,-0.55,0.72), Vector3(0.95,0.16,0.35), Color(0.2,0.22,0.23))
+    for side in [-1.0, 1.0]:
+        _box(bucket_pivot, Vector3(side * 0.49, -0.22, 0.28), Vector3(0.12, 0.55, 0.72), Color(0.24,0.26,0.27))
+    for tooth_index in range(5):
+        var tooth := MeshInstance3D.new()
+        var tooth_mesh := BoxMesh.new()
+        tooth_mesh.size = Vector3(0.13, 0.12, 0.32)
+        tooth.mesh = tooth_mesh
+        tooth.position = Vector3(-0.38 + tooth_index * 0.19, -0.59, 0.91)
+        var tooth_material := StandardMaterial3D.new()
+        tooth_material.albedo_color = Color(0.58, 0.59, 0.6)
+        tooth_material.metallic = 0.82
+        tooth_material.roughness = 0.28
+        tooth.material_override = tooth_material
+        bucket_pivot.add_child(tooth)
+    for side in [-1.0, 1.0]:
+        var piston_body := _make_cylinder(arm_pivot, 0.075, 1.0, Color(0.2, 0.22, 0.24))
+        var piston_rod := _make_cylinder(arm_pivot, 0.038, 1.0, Color(0.78, 0.8, 0.82))
+        piston_body.position.x = side * 0.32
+        piston_rod.position.x = side * 0.32
+        bucket_piston_bodies.append(piston_body)
+        bucket_piston_rods.append(piston_rod)
     bucket_load_visual = MeshInstance3D.new()
     var load_mesh := SphereMesh.new()
     load_mesh.radius = 0.34
@@ -137,6 +160,13 @@ func _process(delta: float) -> void:
         var midpoint := base_point.lerp(arm_point, 0.58)
         _align_piston(boom_piston_bodies[i], base_point, midpoint)
         _align_piston(boom_piston_rods[i], midpoint, arm_point)
+    for i in range(bucket_piston_bodies.size()):
+        var side := -1.0 if i == 0 else 1.0
+        var bucket_base := Vector3(side * 0.32, 0.38, 1.15)
+        var bucket_link := bucket_pivot.position + bucket_pivot.transform.basis * Vector3(side * 0.32, 0.2, 0.12)
+        var bucket_midpoint := bucket_base.lerp(bucket_link, 0.62)
+        _align_piston(bucket_piston_bodies[i], bucket_base, bucket_midpoint)
+        _align_piston(bucket_piston_rods[i], bucket_midpoint, bucket_link)
     bucket_angle = bucket_pivot.rotation.x
 
 func scoop() -> bool:
