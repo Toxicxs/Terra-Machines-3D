@@ -1,5 +1,60 @@
 extends Node3D
 
+class VirtualJoystick extends Control:
+    signal value_changed(value: Vector2)
+    var knob := Vector2.ZERO
+    var active := false
+    const RADIUS := 70.0
+
+    func _ready() -> void:
+        custom_minimum_size = Vector2(160, 160)
+        mouse_filter = Control.MOUSE_FILTER_STOP
+        queue_redraw()
+
+    func _notification(what: int) -> void:
+        if what == NOTIFICATION_RESIZED:
+            queue_redraw()
+
+    func _gui_input(event: InputEvent) -> void:
+        if event is InputEventScreenTouch:
+            active = event.pressed
+            if active:
+                _update_stick(event.position)
+            else:
+                knob = Vector2.ZERO
+                value_changed.emit(Vector2.ZERO)
+                queue_redraw()
+        elif event is InputEventScreenDrag and active:
+            _update_stick(event.position)
+        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+            active = event.pressed
+            if active:
+                _update_stick(event.position)
+            else:
+                knob = Vector2.ZERO
+                value_changed.emit(Vector2.ZERO)
+                queue_redraw()
+        elif event is InputEventMouseMotion and active:
+            _update_stick(event.position)
+
+    func _update_stick(point: Vector2) -> void:
+        var center := size * 0.5
+        var offset := point - center
+        if offset.length() > RADIUS:
+            offset = offset.normalized() * RADIUS
+        knob = offset
+        value_changed.emit(Vector2(offset.x / RADIUS, offset.y / RADIUS))
+        queue_redraw()
+        accept_event()
+
+    func _draw() -> void:
+        var center := size * 0.5
+        draw_circle(center, RADIUS, Color(0.02, 0.035, 0.05, 0.55))
+        draw_arc(center, RADIUS, 0.0, TAU, 48, Color(0.95, 0.72, 0.24, 0.9), 3.0)
+        draw_circle(center + knob, 28.0, Color(0.95, 0.72, 0.24, 0.9))
+        draw_arc(center + knob, 28.0, 0.0, TAU, 32, Color.WHITE, 2.0)
+
+
 const VehicleScript = preload("res://scripts/vehicle.gd")
 const ExcavatorScript = preload("res://scripts/excavator.gd")
 const TruckScript = preload("res://scripts/dump_truck.gd")
@@ -38,6 +93,7 @@ var pile_scoop_marks: Array[MeshInstance3D] = []
 var player: CharacterBody3D
 var on_foot := true
 var walk_input := Vector2.ZERO
+var movement_joystick: Control
 var loader: Node3D
 var service_truck: Node3D
 var grader: Node3D
@@ -866,207 +922,196 @@ func _build_machine_effects() -> void:
         dust.spread = 38.0
         dust.gravity = Vector3(0, 1.4, 0)
         dust.initial_velocity_min = 0.35
-        dust.initial_velocity_max = 1.15
-        dust.scale_amount_min = 0.12
-        dust.scale_amount_max = 0.32
-        dust.color = Color(0.55, 0.42, 0.29, 0.48)
-        vehicle_node.add_child(dust)
-        machine_dust_emitters.append(dust)
-
-    # Pequena nuvem ao recolher material, sem simular física pesada.
-    scoop_dust_emitter = CPUParticles3D.new()
-    scoop_dust_emitter.name = "ScoopDust"
-    scoop_dust_emitter.position = Vector3(0, 0.55, 2.1)
-    scoop_dust_emitter.amount = 18
-    scoop_dust_emitter.lifetime = 0.65
-    scoop_dust_emitter.one_shot = true
-    scoop_dust_emitter.explosiveness = 0.92
-    scoop_dust_emitter.emitting = false
-    scoop_dust_emitter.direction = Vector3(0, 1.0, 0)
-    scoop_dust_emitter.spread = 55.0
-    scoop_dust_emitter.gravity = Vector3(0, 1.8, 0)
-    scoop_dust_emitter.initial_velocity_min = 0.45
-    scoop_dust_emitter.initial_velocity_max = 1.6
-    scoop_dust_emitter.scale_amount_min = 0.10
-    scoop_dust_emitter.scale_amount_max = 0.28
-    scoop_dust_emitter.color = Color(0.62, 0.47, 0.31, 0.58)
-    excavator.add_child(scoop_dust_emitter)
-
-    blade_scrape_emitter = CPUParticles3D.new()
-    blade_scrape_emitter.name = "BladeSoilScrape"
-    blade_scrape_emitter.position = Vector3(0, 0.16, -2.42)
-    blade_scrape_emitter.amount = 12
-    blade_scrape_emitter.lifetime = 0.48
-    blade_scrape_emitter.emitting = false
-    blade_scrape_emitter.direction = Vector3(0, 0.8, 1.0)
-    blade_scrape_emitter.spread = 32.0
-    blade_scrape_emitter.gravity = Vector3(0, 1.2, 0)
-    blade_scrape_emitter.initial_velocity_min = 0.35
-    blade_scrape_emitter.initial_velocity_max = 1.0
-    blade_scrape_emitter.scale_amount_min = 0.07
-    blade_scrape_emitter.scale_amount_max = 0.18
-    blade_scrape_emitter.color = Color(0.43, 0.31, 0.19, 0.62)
-    machine.add_child(blade_scrape_emitter)
-
-func _build_camera() -> void:
-    follow_camera = Camera3D.new()
-    follow_camera.name = "FollowCamera"
-    add_child(follow_camera)
-    follow_camera.current = true
-    _update_camera(0.0)
-
-func _build_hud() -> void:
+        dust.initial_velocity_mfunc _build_hud() -> void:
     hud = CanvasLayer.new()
+    hud.layer = 10
     add_child(hud)
-    var panel := PanelContainer.new()
-    panel.position = Vector2(20, 18)
-    panel.custom_minimum_size = Vector2(330, 104)
-    hud.add_child(panel)
-    var column := VBoxContainer.new()
-    panel.add_child(column)
+    var root := Control.new()
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hud.add_child(root)
+
+    var top_panel := PanelContainer.new()
+    top_panel.position = Vector2(18, 16)
+    top_panel.custom_minimum_size = Vector2(390, 104)
+    top_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+    root.add_child(top_panel)
+    var info := VBoxContainer.new()
+    info.add_theme_constant_override("separation", 3)
+    top_panel.add_child(info)
     var title := Label.new()
-    title.text = "TERRA MACHINES 3D  |  PROTÓTIPO"
-    title.add_theme_font_size_override("font_size", 18)
-    column.add_child(title)
-    mission_label = Label.new()
-    mission_label.text = "MISSÃO 01 • Explore o canteiro de obras"
-    column.add_child(mission_label)
+    title.text = "TERRA MACHINES 3D"
+    title.add_theme_font_size_override("font_size", 20)
+    title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.24))
+    info.add_child(title)
     status_label = Label.new()
-    status_label.text = "Trator de esteira • Pronto para operar"
-    column.add_child(status_label)
-    _add_control_button("▲ ACELERAR", Vector2(-190, -150), "accelerate")
-    _add_control_button("▼ RÉ", Vector2(-190, -92), "reverse")
-    _add_control_button("◀", Vector2(-100, -150), "steer_left")
-    _add_control_button("▶", Vector2(-12, -150), "steer_right")
-    _add_control_button("LANÇA ▲", Vector2(20, -150), "arm_raise")
-    _add_control_button("LANÇA ▼", Vector2(20, -92), "arm_lower")
-    _add_control_button("CAÇAMBA +", Vector2(112, -150), "bucket_curl")
-    _add_control_button("CAÇAMBA -", Vector2(112, -92), "bucket_open")
-    _add_control_button("LÂMINA ▲", Vector2(204, -150), "blade_raise")
-    _add_control_button("LÂMINA ▼", Vector2(204, -92), "blade_lower")
-    _add_control_button("BRAÇO PÁ ▲", Vector2(300, -150), "loader_raise")
-    _add_control_button("BRAÇO PÁ ▼", Vector2(300, -92), "loader_lower")
-    _add_control_button("CAÇAMBA PÁ", Vector2(390, -150), "loader_curl")
-    _add_control_button("ABRIR PÁ", Vector2(390, -92), "loader_open")
-    var enter_exit := Button.new()
-    enter_exit.text = "ENTRAR / SAIR"
-    enter_exit.position = Vector2(20, 300)
-    enter_exit.custom_minimum_size = Vector2(150, 44)
-    enter_exit.pressed.connect(_toggle_vehicle_entry)
-    hud.add_child(enter_exit)
-    _add_control_button("ANDAR ▲", Vector2(-190, -270), "walk_forward")
-    _add_control_button("ANDAR ▼", Vector2(-190, -212), "walk_back")
-    _add_control_button("◀ ANDAR", Vector2(-100, -270), "walk_left")
-    _add_control_button("ANDAR ▶", Vector2(-12, -270), "walk_right")
-    var dozer_select := Button.new()
-    dozer_select.text = "TRATOR"
-    dozer_select.position = Vector2(20, 245)
-    dozer_select.custom_minimum_size = Vector2(100, 42)
-    dozer_select.pressed.connect(func(): _select_machine(0))
-    hud.add_child(dozer_select)
-    var excavator_select := Button.new()
-    excavator_select.text = "ESCAVADEIRA"
-    excavator_select.position = Vector2(130, 245)
-    excavator_select.custom_minimum_size = Vector2(130, 42)
-    excavator_select.pressed.connect(func(): _select_machine(1))
-    hud.add_child(excavator_select)
-    var truck_select := Button.new()
-    truck_select.text = "CAMINHÃO"
-    truck_select.position = Vector2(270, 245)
-    truck_select.custom_minimum_size = Vector2(110, 42)
-    truck_select.pressed.connect(func(): _select_machine(2))
-    hud.add_child(truck_select)
-    var loader_select := Button.new()
-    loader_select.text = "PÁ-CARREGADEIRA"
-    loader_select.position = Vector2(390, 245)
-    loader_select.custom_minimum_size = Vector2(145, 42)
-    loader_select.pressed.connect(func(): _select_machine(3))
-    hud.add_child(loader_select)
-    var tanker_select := Button.new()
-    tanker_select.text = "CAMINHÃO-PIPA"
-    tanker_select.position = Vector2(545, 245)
-    tanker_select.custom_minimum_size = Vector2(135, 42)
-    tanker_select.pressed.connect(func(): _select_machine(4))
-    hud.add_child(tanker_select)
-    var grader_select := Button.new()
-    grader_select.text = "MOTONIVELADORA"
-    grader_select.position = Vector2(20, 295)
-    grader_select.custom_minimum_size = Vector2(150, 42)
-    grader_select.pressed.connect(func(): _select_machine(5))
-    hud.add_child(grader_select)
-    var roller_select := Button.new()
-    roller_select.text = "ROLO COMPACTADOR"
-    roller_select.position = Vector2(180, 295)
-    roller_select.custom_minimum_size = Vector2(155, 42)
-    roller_select.pressed.connect(func(): _select_machine(6))
-    hud.add_child(roller_select)
-    var hauler_select := Button.new()
-    hauler_select.text = "CAMINHÃO ARTICULADO"
-    hauler_select.position = Vector2(345, 295)
-    hauler_select.custom_minimum_size = Vector2(180, 42)
-    hauler_select.pressed.connect(func(): _select_machine(7))
-    hud.add_child(hauler_select)
-    var scoop_button := Button.new()
-    scoop_button.text = "RECOLHER MATERIAL"
-    scoop_button.position = Vector2(20, 180)
-    scoop_button.custom_minimum_size = Vector2(190, 48)
-    scoop_button.pressed.connect(_scoop_material)
-    hud.add_child(scoop_button)
-    var unload_button := Button.new()
-    unload_button.text = "DESCARREGAR NO CAMINHÃO"
-    unload_button.position = Vector2(220, 180)
-    unload_button.custom_minimum_size = Vector2(230, 48)
-    unload_button.pressed.connect(_unload_material)
-    hud.add_child(unload_button)
-    var loader_scoop_button := Button.new()
-    loader_scoop_button.text = "RECOLHER COM PÁ-CARREGADEIRA"
-    loader_scoop_button.position = Vector2(470, 180)
-    loader_scoop_button.custom_minimum_size = Vector2(235, 48)
-    loader_scoop_button.pressed.connect(_loader_scoop)
-    hud.add_child(loader_scoop_button)
-    var loader_dump_button := Button.new()
-    loader_dump_button.text = "DESCARREGAR PÁ"
-    loader_dump_button.position = Vector2(715, 180)
-    loader_dump_button.custom_minimum_size = Vector2(150, 48)
-    loader_dump_button.pressed.connect(_loader_dump)
-    hud.add_child(loader_dump_button)
-    var water_button := Button.new()
-    water_button.text = "LIGAR / DESLIGAR ÁGUA"
-    water_button.position = Vector2(470, 125)
-    water_button.custom_minimum_size = Vector2(210, 44)
-    water_button.pressed.connect(_toggle_water_spray)
-    hud.add_child(water_button)
-    var truck_unload_button := Button.new()
-    truck_unload_button.text = "DESCARREGAR CAMINHÃO"
-    truck_unload_button.position = Vector2(20, 70)
-    truck_unload_button.custom_minimum_size = Vector2(230, 44)
-    truck_unload_button.pressed.connect(_unload_truck_cargo)
-    hud.add_child(truck_unload_button)
-    var backhoe_select := Button.new()
-    backhoe_select.text = "RETROESCAVADEIRA"
-    backhoe_select.position = Vector2(535, 295)
-    backhoe_select.custom_minimum_size = Vector2(165, 42)
-    backhoe_select.pressed.connect(func(): _select_machine(8))
-    hud.add_child(backhoe_select)
-    var retro_raise := Button.new()
-    retro_raise.text = "LANÇA RETRO ▲"
-    retro_raise.position = Vector2(875, 180)
-    retro_raise.custom_minimum_size = Vector2(145, 44)
-    retro_raise.button_down.connect(func(): _set_action("backhoe_raise", true))
-    retro_raise.button_up.connect(func(): _set_action("backhoe_raise", false))
-    hud.add_child(retro_raise)
-    var retro_lower := Button.new()
-    retro_lower.text = "LANÇA RETRO ▼"
-    retro_lower.position = Vector2(875, 230)
-    retro_lower.custom_minimum_size = Vector2(145, 44)
-    retro_lower.button_down.connect(func(): _set_action("backhoe_lower", true))
-    retro_lower.button_up.connect(func(): _set_action("backhoe_lower", false))
-    hud.add_child(retro_lower)
-    var retro_curl := Button.new()
-    retro_curl.text = "CAÇAMBA RETRO"
-    retro_curl.position = Vector2(875, 280)
-    retro_curl.custom_minimum_size = Vector2(145, 44)
-    retro_curl.button_down.connect(func(): _set_action("backhoe_curl", true))
+    status_label.text = "A PÉ  •  Explore o canteiro"
+    status_label.add_theme_font_size_override("font_size", 15)
+    info.add_child(status_label)
+    mission_label = Label.new()
+    mission_label.text = "Aproxime-se de uma máquina para operar"
+    mission_label.add_theme_font_size_override("font_size", 13)
+    mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    info.add_child(mission_label)
+
+    weather_label = Label.new()
+    weather_label.position = Vector2(430, 24)
+    weather_label.add_theme_color_override("font_color", Color.WHITE)
+    weather_label.add_theme_font_size_override("font_size", 15)
+    root.add_child(weather_label)
+
+    var vehicle_menu := OptionButton.new()
+    vehicle_menu.position = Vector2(18, 132)
+    vehicle_menu.custom_minimum_size = Vector2(250, 44)
+    vehicle_menu.add_theme_font_size_override("font_size", 14)
+    for vehicle_name in ["A PÉ", "TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO BASCULANTE", "PÁ-CARREGADEIRA", "CAMINHÃO-PIPA", "MOTONIVELADORA", "ROLO COMPACTADOR", "CAMINHÃO ARTICULADO", "RETROESCAVADEIRA"]:
+        vehicle_menu.add_item(vehicle_name)
+    vehicle_menu.select(0)
+    vehicle_menu.item_selected.connect(func(index: int):
+        if index == 0:
+            if not on_foot:
+                _toggle_vehicle_entry()
+        else:
+            if on_foot:
+                _select_machine(index - 1)
+            else:
+                _select_machine(index - 1)
+    )
+    root.add_child(vehicle_menu)
+
+    var enter_button := Button.new()
+    enter_button.text = "ENTRAR / SAIR"
+    enter_button.position = Vector2(280, 132)
+    enter_button.custom_minimum_size = Vector2(150, 44)
+    enter_button.pressed.connect(_toggle_vehicle_entry)
+    root.add_child(enter_button)
+
+    var joystick := VirtualJoystick.new()
+    joystick.name = "MoveJoystick"
+    joystick.anchor_left = 0.0
+    joystick.anchor_top = 1.0
+    joystick.anchor_right = 0.0
+    joystick.anchor_bottom = 1.0
+    joystick.offset_left = 24
+    joystick.offset_top = -196
+    joystick.offset_right = 184
+    joystick.offset_bottom = -36
+    joystick.value_changed.connect(func(value: Vector2): walk_input = value)
+    root.add_child(joystick)
+    movement_joystick = joystick
+
+    var drive_panel := PanelContainer.new()
+    drive_panel.anchor_left = 1.0
+    drive_panel.anchor_top = 1.0
+    drive_panel.anchor_right = 1.0
+    drive_panel.anchor_bottom = 1.0
+    drive_panel.offset_left = -190
+    drive_panel.offset_top = -174
+    drive_panel.offset_right = -18
+    drive_panel.offset_bottom = -18
+    drive_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+    root.add_child(drive_panel)
+    var drive_grid := GridContainer.new()
+    drive_grid.columns = 2
+    drive_grid.add_theme_constant_override("h_separation", 6)
+    drive_grid.add_theme_constant_override("v_separation", 6)
+    drive_panel.add_child(drive_grid)
+    _add_hud_action(drive_grid, "ACELERAR", "accelerate")
+    _add_hud_action(drive_grid, "RÉ", "reverse")
+    _add_hud_action(drive_grid, "VIRAR ◀", "steer_left")
+    _add_hud_action(drive_grid, "VIRAR ▶", "steer_right")
+
+    var work_panel := PanelContainer.new()
+    work_panel.anchor_left = 1.0
+    work_panel.anchor_top = 0.0
+    work_panel.anchor_right = 1.0
+    work_panel.anchor_bottom = 0.0
+    work_panel.offset_left = -190
+    work_panel.offset_top = 18
+    work_panel.offset_right = -18
+    work_panel.offset_bottom = 168
+    work_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+    root.add_child(work_panel)
+    var work_grid := GridContainer.new()
+    work_grid.columns = 2
+    work_grid.add_theme_constant_override("h_separation", 6)
+    work_grid.add_theme_constant_override("v_separation", 6)
+    work_panel.add_child(work_grid)
+    _add_hud_action(work_grid, "BRAÇO ▲", "arm_raise")
+    _add_hud_action(work_grid, "BRAÇO ▼", "arm_lower")
+    _add_hud_action(work_grid, "CAÇAMBA +", "bucket_curl")
+    _add_hud_action(work_grid, "CAÇAMBA -", "bucket_open")
+    _add_hud_action(work_grid, "LANÇA PÁ ▲", "loader_raise")
+    _add_hud_action(work_grid, "LANÇA PÁ ▼", "loader_lower")
+    _add_hud_action(work_grid, "LÂMINA ▲", "blade_raise")
+    _add_hud_action(work_grid, "LÂMINA ▼", "blade_lower")
+    _add_hud_action(work_grid, "RETRO ▲", "backhoe_raise")
+    _add_hud_action(work_grid, "RETRO ▼", "backhoe_lower")
+    _add_hud_action(work_grid, "RETRO FECHAR", "backhoe_curl")
+    _add_hud_action(work_grid, "RETRO ABRIR", "backhoe_open")
+
+    var task_panel := HBoxContainer.new()
+    task_panel.anchor_left = 0.5
+    task_panel.anchor_top = 1.0
+    task_panel.anchor_right = 0.5
+    task_panel.anchor_bottom = 1.0
+    task_panel.offset_left = -190
+    task_panel.offset_top = -72
+    task_panel.offset_right = 190
+    task_panel.offset_bottom = -18
+    task_panel.add_theme_constant_override("separation", 6)
+    root.add_child(task_panel)
+    _add_task_button(task_panel, "ESCAVAR", _scoop_material)
+    _add_task_button(task_panel, "DESCARREGAR", _unload_truck_cargo)
+    _add_task_button(task_panel, "PÁ: RECOLHER", _loader_scoop)
+    _add_task_button(task_panel, "ÁGUA", _toggle_water_spray)
+
+    var retro_tasks := HBoxContainer.new()
+    retro_tasks.anchor_left = 0.5
+    retro_tasks.anchor_top = 1.0
+    retro_tasks.anchor_right = 0.5
+    retro_tasks.anchor_bottom = 1.0
+    retro_tasks.offset_left = -190
+    retro_tasks.offset_top = -130
+    retro_tasks.offset_right = 190
+    retro_tasks.offset_bottom = -78
+    root.add_child(retro_tasks)
+    _add_task_button(retro_tasks, "RETRO: RECOLHER", _backhoe_scoop)
+    _add_task_button(retro_tasks, "RETRO: DESCARREGAR", _backhoe_dump)
+    _add_task_button(retro_tasks, "PÁ: DESCARREGAR", _loader_dump)
+    _add_task_button(retro_tasks, "ENTREGAR", _unload_material)
+
+func _hud_panel_style() -> StyleBox:
+    var style := StyleBoxFlat.new()
+    style.bg_color = Color(0.035, 0.055, 0.075, 0.82)
+    style.border_color = Color(0.95, 0.68, 0.16, 0.75)
+    style.set_border_width_all(1)
+    style.set_corner_radius_all(12)
+    style.content_margin_left = 12
+    style.content_margin_right = 12
+    style.content_margin_top = 8
+    style.content_margin_bottom = 8
+    return style
+
+func _add_hud_action(parent: GridContainer, caption: String, action: String) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(78, 42)
+    button.add_theme_font_size_override("font_size", 12)
+    button.button_down.connect(func(): _set_action(action, true))
+    button.button_up.connect(func(): _set_action(action, false))
+    parent.add_child(button)
+
+func _add_task_button(parent: HBoxContainer, caption: String, callback: Callable) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.custom_minimum_size = Vector2(0, 46)
+    button.add_theme_font_size_override("font_size", 11)
+    button.pressed.connect(callback)
+    parent.add_child(button)
+
+retro_curl.button_down.connect(func(): _set_action("backhoe_curl", true))
     retro_curl.button_up.connect(func(): _set_action("backhoe_curl", false))
     hud.add_child(retro_curl)
     var retro_open := Button.new()
