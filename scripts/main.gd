@@ -772,6 +772,87 @@ func _decorate_heavy_vehicle(vehicle: Node3D, width: float, length: float, cab_h
             bolt.material_override = silver
             vehicle.add_child(bolt)
 
+
+    # Escapamento vertical com base, tubo e ponteira metálica.
+    for side in [-1.0, 1.0]:
+        var exhaust_base := MeshInstance3D.new()
+        var base_mesh := CylinderMesh.new()
+        base_mesh.top_radius = 0.13
+        base_mesh.bottom_radius = 0.15
+        base_mesh.height = 0.12
+        exhaust_base.mesh = base_mesh
+        exhaust_base.position = Vector3(side * width * 0.34, cab_height + 0.02, length * 0.34)
+        exhaust_base.material_override = dark_metal
+        vehicle.add_child(exhaust_base)
+
+        var exhaust_pipe := MeshInstance3D.new()
+        var pipe_mesh := CylinderMesh.new()
+        pipe_mesh.top_radius = 0.065
+        pipe_mesh.bottom_radius = 0.075
+        pipe_mesh.height = 0.58
+        exhaust_pipe.mesh = pipe_mesh
+        exhaust_pipe.position = Vector3(side * width * 0.34, cab_height + 0.34, length * 0.34)
+        exhaust_pipe.material_override = silver
+        vehicle.add_child(exhaust_pipe)
+
+        var exhaust_tip := MeshInstance3D.new()
+        var tip_mesh := CylinderMesh.new()
+        tip_mesh.top_radius = 0.085
+        tip_mesh.bottom_radius = 0.065
+        tip_mesh.height = 0.08
+        exhaust_tip.mesh = tip_mesh
+        exhaust_tip.position = Vector3(side * width * 0.34, cab_height + 0.66, length * 0.34)
+        exhaust_tip.material_override = dark_metal
+        vehicle.add_child(exhaust_tip)
+
+    # Tampa de combustível e painéis laterais de manutenção.
+    var fuel_cap := MeshInstance3D.new()
+    var cap_mesh := CylinderMesh.new()
+    cap_mesh.top_radius = 0.12
+    cap_mesh.bottom_radius = 0.12
+    cap_mesh.height = 0.045
+    fuel_cap.mesh = cap_mesh
+    fuel_cap.position = Vector3(width * 0.39, 1.22, length * 0.20)
+    fuel_cap.rotation_degrees.z = 90
+    fuel_cap.material_override = silver
+    vehicle.add_child(fuel_cap)
+
+    for side in [-1.0, 1.0]:
+        var service_panel := _vehicle_part(vehicle,
+            Vector3(side * width * 0.505, 0.98, length * 0.12),
+            Vector3(0.035, 0.42, 0.72), dark_metal.albedo_color)
+        service_panel.name = "SideServicePanel"
+        for vent_index in range(4):
+            var vent := _vehicle_part(vehicle,
+                Vector3(side * width * 0.53, 1.02 + float(vent_index) * 0.075, length * 0.12),
+                Vector3(0.025, 0.025, 0.48), silver.albedo_color)
+                vent.name = "CoolingVent"
+
+    # Giroflex de segurança no teto da cabine.
+    var beacon_base := MeshInstance3D.new()
+    var beacon_base_mesh := CylinderMesh.new()
+    beacon_base_mesh.top_radius = 0.12
+    beacon_base_mesh.bottom_radius = 0.12
+    beacon_base_mesh.height = 0.07
+    beacon_base.mesh = beacon_base_mesh
+    beacon_base.position = Vector3(0, cab_height + 0.50, -length * 0.20)
+    beacon_base.material_override = dark_metal
+    vehicle.add_child(beacon_base)
+
+    var beacon := MeshInstance3D.new()
+    var beacon_mesh := SphereMesh.new()
+    beacon_mesh.radius = 0.12
+    beacon_mesh.height = 0.20
+    beacon.mesh = beacon_mesh
+    beacon.position = Vector3(0, cab_height + 0.63, -length * 0.20)
+    var beacon_mat := StandardMaterial3D.new()
+    beacon_mat.albedo_color = Color(1.0, 0.48, 0.035)
+    beacon_mat.emission_enabled = true
+    beacon_mat.emission = Color(0.65, 0.18, 0.01)
+    beacon_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+    beacon.material_override = beacon_mat
+    vehicle.add_child(beacon)
+
 func _build_equipment() -> void:
     excavator = ExcavatorScript.new()
     excavator.name = "Excavator"
