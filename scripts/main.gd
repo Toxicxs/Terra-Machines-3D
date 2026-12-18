@@ -1622,7 +1622,31 @@ func _build_machine_effects() -> void:
         dust.spread = 38.0
         dust.gravity = Vector3(0, 1.4, 0)
         dust.initial_velocity_min = 0.35
-        dust.initial_velocity_mfunc _build_hud() -> void:
+        dust.initial_velocity_min = 0.35
+        dust.initial_velocity_max = 1.15
+        dust.scale_amount_min = 0.35
+        dust.scale_amount_max = 0.85
+        dust.color = Color(0.42, 0.36, 0.29, 0.48)
+        vehicle_node.add_child(dust)
+        machine_dust_emitters.append(dust)
+
+func _build_camera() -> void:
+    # Câmera inicial explícita: sem uma Camera3D ativa, o Android mostra apenas a cor de fundo.
+    follow_camera = Camera3D.new()
+    follow_camera.name = "FollowCamera"
+    follow_camera.current = true
+    follow_camera.fov = 68.0
+    follow_camera.near = 0.1
+    follow_camera.far = 260.0
+    add_child(follow_camera)
+    if player != null:
+        follow_camera.global_position = player.global_position + Vector3(0, 2.8, 5.2)
+        follow_camera.look_at(player.global_position + Vector3(0, 1.35, 0), Vector3.UP)
+    else:
+        follow_camera.position = Vector3(2.5, 3.0, 13.2)
+        follow_camera.look_at(Vector3(2.5, 1.35, 8.0), Vector3.UP)
+
+func _build_hud() -> void:
     hud = CanvasLayer.new()
     hud.layer = 10
     add_child(hud)
