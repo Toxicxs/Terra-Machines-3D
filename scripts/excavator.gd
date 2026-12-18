@@ -12,6 +12,8 @@ var bucket_angle := 0.0
 var bucket_load_visual: MeshInstance3D
 var load_tween: Tween
 var track_rollers: Array[MeshInstance3D] = []
+var cab_pivot: Node3D
+var cab_turn_input := 0.0
 
 func _ready() -> void:
     _build_body()
@@ -49,18 +51,21 @@ func _build_body() -> void:
             roller.material_override = roller_mat
             add_child(roller)
             track_rollers.append(roller)
-    _box(self, Vector3(0, 1.25, 0.1), Vector3(2.1, 0.8, 2.0), Color(0.9,0.58,0.12))
-    _box(self, Vector3(0.35, 1.85, -0.25), Vector3(1.15, 1.0, 1.15), Color(0.18,0.29,0.34))
+    cab_pivot = Node3D.new()
+    cab_pivot.position = Vector3(0, 0.85, 0)
+    add_child(cab_pivot)
+    _box(cab_pivot, Vector3(0, 0.4, 0.1), Vector3(2.1, 0.8, 2.0), Color(0.9,0.58,0.12))
+    _box(cab_pivot, Vector3(0.35, 1.0, -0.25), Vector3(1.15, 1.0, 1.15), Color(0.18,0.29,0.34))
     var glass := StandardMaterial3D.new()
     glass.albedo_color = Color(0.25,0.55,0.68,0.65)
     glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    var window := _box(self, Vector3(0.35, 1.9, -0.84), Vector3(0.85,0.65,0.05), Color(0.25,0.55,0.68))
+    var window := _box(cab_pivot, Vector3(0.35, 1.05, -0.84), Vector3(0.85,0.65,0.05), Color(0.25,0.55,0.68))
     window.material_override = glass
 
 func _build_arm() -> void:
     boom_pivot = Node3D.new()
-    boom_pivot.position = Vector3(0, 1.7, 0.85)
-    add_child(boom_pivot)
+    boom_pivot.position = Vector3(0, 0.85, 0.85)
+    cab_pivot.add_child(boom_pivot)
     _box(boom_pivot, Vector3(0,0.55,1.0), Vector3(0.65,0.7,2.3), Color(0.92,0.61,0.13))
     arm_pivot = Node3D.new()
     arm_pivot.position = Vector3(0,0.75,2.05)
@@ -91,6 +96,7 @@ func animate_drive(throttle_input: float, delta: float) -> void:
         roller.rotate_object_local(Vector3.RIGHT, rotation_amount)
 
 func _process(delta: float) -> void:
+    cab_pivot.rotation.y = move_toward(cab_pivot.rotation.y, cab_pivot.rotation.y + cab_turn_input * delta * 0.85, delta * 1.4)
     boom_pivot.rotation.x = clampf(boom_pivot.rotation.x + boom_input * delta * 0.65, -0.65, 0.55)
     bucket_pivot.rotation.x = clampf(bucket_pivot.rotation.x + bucket_input * delta * 1.0, -0.9, 0.9)
     bucket_angle = bucket_pivot.rotation.x
