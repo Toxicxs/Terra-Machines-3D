@@ -1,6 +1,8 @@
 extends Node3D
 
 const VehicleScript = preload("res://scripts/vehicle.gd")
+const ExcavatorScript = preload("res://scripts/excavator.gd")
+const TruckScript = preload("res://scripts/dump_truck.gd")
 var machine: ConstructionVehicle
 var hud: CanvasLayer
 var status_label: Label
@@ -8,10 +10,15 @@ var mission_label: Label
 var throttle_value := 0.0
 var steering_value := 0.0
 var delivered := 0
+var excavator: ExcavatorRig
+var truck: MaterialTruck
+var arm_axis := 0.0
+var bucket_axis := 0.0
 
 func _ready() -> void:
     _build_world()
     _build_vehicle()
+    _build_equipment()
     _build_camera()
     _build_hud()
 
@@ -97,6 +104,17 @@ func _vehicle_part(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> 
     part.material_override = mat
     parent.add_child(part)
 
+func _build_equipment() -> void:
+    excavator = ExcavatorScript.new()
+    excavator.name = "Excavator"
+    excavator.position = Vector3(10, 0, 8)
+    add_child(excavator)
+    truck = TruckScript.new()
+    truck.name = "DumpTruck"
+    truck.position = Vector3(19, 0, 2)
+    truck.rotation_degrees.y = 180
+    add_child(truck)
+
 func _build_camera() -> void:
     var camera := Camera3D.new()
     camera.name = "FollowCamera"
@@ -128,6 +146,22 @@ func _build_hud() -> void:
     _add_control_button("▼ RÉ", Vector2(-190, -92), "reverse")
     _add_control_button("◀", Vector2(-100, -150), "steer_left")
     _add_control_button("▶", Vector2(-12, -150), "steer_right")
+    _add_control_button("LANÇA ▲", Vector2(20, -150), "arm_raise")
+    _add_control_button("LANÇA ▼", Vector2(20, -92), "arm_lower")
+    _add_control_button("CAÇAMBA +", Vector2(112, -150), "bucket_curl")
+    _add_control_button("CAÇAMBA -", Vector2(112, -92), "bucket_open")
+    var scoop_button := Button.new()
+    scoop_button.text = "RECOLHER MATERIAL"
+    scoop_button.position = Vector2(20, 180)
+    scoop_button.custom_minimum_size = Vector2(190, 48)
+    scoop_button.pressed.connect(_scoop_material)
+    hud.add_child(scoop_button)
+    var unload_button := Button.new()
+    unload_button.text = "DESCARREGAR NO CAMINHÃO"
+    unload_button.position = Vector2(220, 180)
+    unload_button.custom_minimum_size = Vector2(230, 48)
+    unload_button.pressed.connect(_unload_material)
+    hud.add_child(unload_button)
     var help := Label.new()
     help.text = "W/S: acelerar e ré   •   A/D: virar"
     help.position = Vector2(20, 130)
@@ -153,6 +187,10 @@ func _set_action(action: String, pressed: bool) -> void:
         "reverse": throttle_value = -1.0 if pressed else 0.0
         "steer_left": steering_value = -1.0 if pressed else 0.0
         "steer_right": steering_value = 1.0 if pressed else 0.0
+        "arm_raise": arm_axis = -1.0 if pressed else 0.0
+        "arm_lower": arm_axis = 1.0 if pressed else 0.0
+        "bucket_curl": bucket_axis = 1.0 if pressed else 0.0
+        "bucket_open": bucket_axis = -1.0 if pressed else 0.0
 
 func _process(_delta: float) -> void:
     if machine == null:
@@ -161,8 +199,30 @@ func _process(_delta: float) -> void:
     var keyboard_steer := Input.get_axis("steer_left", "steer_right")
     machine.throttle = throttle_value if absf(throttle_value) > 0.01 else keyboard_throttle
     machine.steering = steering_value if absf(steering_value) > 0.01 else keyboard_steer
-    status_label.text = "Trator de esteira • Velocidade: %d km/h" % int(machine.velocity.length() * 2.2)
+    if excavator != null:
+        excavator.boom_input = arm_axis
+        excavator.bucket_input = bucket_axis
+    status_label.text = "Trator: %d km/h | Escavadeira: %d/%d | Caminhão: %d/%d" % [int(machine.velocity.length() * 2.2), excavator.material_units, excavator.max_material, truck.load_units, truck.capacity]
     if machine.global_position.distance_to(Vector3(16, 0, 14)) < 8.0:
         mission_label.text = "MISSÃO 01 • Área de materiais alcançada!"
     else:
         mission_label.text = "MISSÃO 01 • Dirija até a pilha de materiais"
+
+
+func _scoop_material() -> void:
+    if excavator.scoop():
+        mission_label.text = "MATERIAL RECOLHIDO • %d/%d" % [excavator.material_units, excavator.max_material]
+    else:
+        mission_label.text = "Abaixe a lança e feche a caçamba para recolher"
+
+func _unload_material() -> void:
+    if excavator.global_position.distance_to(truck.global_position) > 12.0:
+        mission_label.text = "Aproxime a escavadeira do caminhão para descarregar"
+        return
+    var amount := excavator.unload()
+    if amount <= 0:
+        mission_label.text = "A caçamba está vazia"
+        return
+    var accepted := truck.receive_material(amount)
+    delivered += accepted
+    mission_label.text = "DESCARGA: %d unidades | Total entregue: %d" % [accepted, delivered]
