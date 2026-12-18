@@ -1613,6 +1613,11 @@ func _build_machine_effects() -> void:
         dust.name = "MovementDust"
         dust.position = Vector3(0, 0.22, 1.45)
         dust.amount = 14
+        # CPUParticles3D precisa de uma malha explícita para cada partícula.
+        var dust_mesh := SphereMesh.new()
+        dust_mesh.radius = 0.18
+        dust_mesh.height = 0.30
+        dust.mesh = dust_mesh
         dust.lifetime = 0.75
         dust.explosiveness = 0.0
         dust.emitting = false
