@@ -41,6 +41,23 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> MeshInsta
 
 func _build_body() -> void:
     _box(self, Vector3(0, 0.65, 0), Vector3(2.8, 0.8, 3.5), Color(0.13,0.14,0.15))
+    # Conjunto traseiro do motor e acabamento externo.
+    _box(self, Vector3(0, 1.18, -0.72), Vector3(2.35, 0.42, 1.35), Color(0.88,0.55,0.1))
+    _box(self, Vector3(0, 1.4, -0.72), Vector3(1.35, 0.08, 0.95), Color(0.22,0.23,0.23))
+    for slat_index in range(7):
+        _box(self, Vector3(-0.54 + slat_index * 0.18, 1.42, -0.72), Vector3(0.035,0.035,0.82), Color(0.08,0.09,0.1))
+    var exhaust := _make_cylinder(self, 0.09, 0.62, Color(0.18,0.19,0.2))
+    exhaust.position = Vector3(-0.78, 1.58, -0.78)
+    var exhaust_cap := _make_cylinder(self, 0.12, 0.08, Color(0.08,0.09,0.1))
+    exhaust_cap.position = Vector3(-0.78, 1.91, -0.78)
+    # Faróis dianteiros e lanternas traseiras com material emissivo.
+    _make_lamp(self, Vector3(-0.92, 0.92, 1.72), Color(1.0,0.86,0.55))
+    _make_lamp(self, Vector3(0.92, 0.92, 1.72), Color(1.0,0.86,0.55))
+    _make_lamp(self, Vector3(-1.12, 0.91, -1.72), Color(0.9,0.12,0.06))
+    _make_lamp(self, Vector3(1.12, 0.91, -1.72), Color(0.9,0.12,0.06))
+    # Tampas laterais de manutenção.
+    for side in [-1.0, 1.0]:
+        _box(self, Vector3(side * 1.405, 0.92, -0.72), Vector3(0.045,0.48,0.92), Color(0.78,0.48,0.09))
     for side in [-1.0, 1.0]:
         for z_pos in [-1.15, 0.0, 1.15]:
             var roller := MeshInstance3D.new()
@@ -104,6 +121,22 @@ func _build_body() -> void:
         mirror_arm.position = Vector3(0.35 + x_side * 0.68, 1.2, -0.48)
         mirror_arm.rotation.z = PI * 0.5
         _box(cab_pivot, Vector3(0.35 + x_side * 0.82, 1.2, -0.48), Vector3(0.08,0.2,0.28), Color(0.12,0.13,0.14))
+
+func _make_lamp(parent: Node3D, pos: Vector3, tint: Color) -> void:
+    var lamp := MeshInstance3D.new()
+    var lamp_mesh := SphereMesh.new()
+    lamp_mesh.radius = 0.14
+    lamp_mesh.height = 0.18
+    lamp.mesh = lamp_mesh
+    lamp.position = pos
+    var lamp_material := StandardMaterial3D.new()
+    lamp_material.albedo_color = tint
+    lamp_material.emission_enabled = true
+    lamp_material.emission = tint
+    lamp_material.emission_energy_multiplier = 1.6
+    lamp_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    lamp.material_override = lamp_material
+    parent.add_child(lamp)
 
 func _build_arm() -> void:
     boom_pivot = Node3D.new()
