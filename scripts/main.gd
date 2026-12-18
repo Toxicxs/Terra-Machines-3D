@@ -463,40 +463,49 @@ func _build_exhaust_effects() -> void:
         vehicle_node.add_child(exhaust_pipe)
         var smoke := CPUParticles3D.new()
         smoke.name = "DieselExhaustSmoke"
-        smoke.amount = 18
-        smoke.lifetime = 1.45
+        smoke.amount = 26
+        smoke.lifetime = 2.0
         smoke.emitting = false
         smoke.local_coords = true
         smoke.position = local_position + Vector3(0, 0.38, 0)
         smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-        smoke.emission_sphere_radius = 0.055
-        smoke.direction = Vector3(0.10, 1.0, 0.10)
-        smoke.spread = 22.0
-        smoke.gravity = Vector3(0.0, 0.48, 0.0)
-        smoke.initial_velocity_min = 0.55
-        smoke.initial_velocity_max = 1.25
-        smoke.angular_velocity_min = -24.0
-        smoke.angular_velocity_max = 24.0
-        smoke.scale_amount_min = 0.10
-        smoke.scale_amount_max = 0.22
-        smoke.color = Color(0.32, 0.34, 0.35, 0.34)
+        smoke.emission_sphere_radius = 0.065
+        smoke.direction = Vector3(0.04, 1.0, 0.02)
+        smoke.spread = 18.0
+        smoke.gravity = Vector3(0.0, 0.62, 0.0)
+        smoke.initial_velocity_min = 0.42
+        smoke.initial_velocity_max = 0.95
+        smoke.angular_velocity_min = -18.0
+        smoke.angular_velocity_max = 18.0
+        smoke.scale_amount_min = 0.12
+        smoke.scale_amount_max = 0.30
+        smoke.color = Color(0.29, 0.30, 0.31, 0.28)
         var smoke_mesh := SphereMesh.new()
-        smoke_mesh.radius = 0.18
-        smoke_mesh.height = 0.36
+        smoke_mesh.radius = 0.20
+        smoke_mesh.height = 0.38
         smoke.mesh = smoke_mesh
         var smoke_material := StandardMaterial3D.new()
         smoke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
         smoke_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-        smoke_material.albedo_color = Color(0.42, 0.44, 0.46, 0.30)
+        smoke_material.albedo_color = Color(0.38, 0.40, 0.42, 0.26)
         smoke_material.roughness = 1.0
         smoke.material_override = smoke_material
         vehicle_node.add_child(smoke)
         exhaust_emitters.append(smoke)
 
 func _update_exhaust_effects(engine_running: bool, throttle_amount: float) -> void:
+    var load := clampf(absf(throttle_amount), 0.0, 1.0)
     for emitter in exhaust_emitters:
         emitter.emitting = engine_running
-        emitter.amount_ratio = clampf(0.48 + absf(throttle_amount) * 0.52, 0.0, 1.0) if engine_running else 0.0
+        if engine_running:
+            # Fumaça discreta em marcha lenta e mais densa quando o motor trabalha sob carga.
+            emitter.amount_ratio = 0.28 + load * 0.72
+            emitter.initial_velocity_max = 0.95 + load * 0.72
+            emitter.scale_amount_max = 0.26 + load * 0.16
+            emitter.color = Color(0.34, 0.35, 0.36, 0.24 + load * 0.13)
+            emitter.direction = Vector3(wind_strength * 0.18, 1.0, 0.025)
+        else:
+            emitter.amount_ratio = 0.0
 
 func _build_vehicle() -> void:
     machine = VehicleScript.new()
