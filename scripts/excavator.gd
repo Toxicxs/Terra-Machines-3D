@@ -11,6 +11,7 @@ var max_material := 5
 var bucket_angle := 0.0
 var bucket_load_visual: MeshInstance3D
 var load_tween: Tween
+var track_rollers: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     _build_body()
@@ -32,6 +33,22 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> MeshInsta
 
 func _build_body() -> void:
     _box(self, Vector3(0, 0.65, 0), Vector3(2.8, 0.8, 3.5), Color(0.13,0.14,0.15))
+    for side in [-1.0, 1.0]:
+        for z_pos in [-1.15, 0.0, 1.15]:
+            var roller := MeshInstance3D.new()
+            var roller_mesh := CylinderMesh.new()
+            roller_mesh.top_radius = 0.32
+            roller_mesh.bottom_radius = 0.32
+            roller_mesh.height = 0.42
+            roller.mesh = roller_mesh
+            roller.position = Vector3(side * 1.43, 0.58, z_pos)
+            roller.rotation_degrees.z = 90
+            var roller_mat := StandardMaterial3D.new()
+            roller_mat.albedo_color = Color(0.3, 0.31, 0.32)
+            roller_mat.metallic = 0.28
+            roller.material_override = roller_mat
+            add_child(roller)
+            track_rollers.append(roller)
     _box(self, Vector3(0, 1.25, 0.1), Vector3(2.1, 0.8, 2.0), Color(0.9,0.58,0.12))
     _box(self, Vector3(0.35, 1.85, -0.25), Vector3(1.15, 1.0, 1.15), Color(0.18,0.29,0.34))
     var glass := StandardMaterial3D.new()
@@ -67,6 +84,11 @@ func _build_arm() -> void:
     bucket_load_visual.visible = false
     bucket_load_visual.scale = Vector3(1.0, 0.01, 1.0)
     bucket_pivot.add_child(bucket_load_visual)
+
+func animate_drive(throttle_input: float, delta: float) -> void:
+    var rotation_amount := -throttle_input * 5.0 * delta
+    for roller in track_rollers:
+        roller.rotate_object_local(Vector3.RIGHT, rotation_amount)
 
 func _process(delta: float) -> void:
     boom_pivot.rotation.x = clampf(boom_pivot.rotation.x + boom_input * delta * 0.65, -0.65, 0.55)
