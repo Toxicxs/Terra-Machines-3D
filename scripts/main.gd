@@ -372,6 +372,42 @@ func _build_site_signage() -> void:
     _make_box("SiteSignPost", Vector3(24, 1.2, -27), Vector3(0.16, 2.4, 0.16), Color(0.24, 0.26, 0.27))
     _make_box("SiteSignBoard", Vector3(24, 2.15, -27), Vector3(3.2, 0.9, 0.18), Color(0.16, 0.29, 0.34))
 
+    # Letreiros legíveis dão identidade ao canteiro e orientam o jogador.
+    var warning_text := Label3D.new()
+    warning_text.name = "WarningSignText"
+    warning_text.text = "ATENÇÃO\\nOBRA"
+    warning_text.font_size = 52
+    warning_text.pixel_size = 0.012
+    warning_text.outline_size = 8
+    warning_text.position = Vector3(-25, 2.45, -24.88)
+    warning_text.modulate = Color(0.12, 0.14, 0.15)
+    warning_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    warning_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    add_child(warning_text)
+
+    var site_text := Label3D.new()
+    site_text.name = "SiteSignText"
+    site_text.text = "TERRA MACHINES\\nCANTEIRO 01"
+    site_text.font_size = 40
+    site_text.pixel_size = 0.009
+    site_text.outline_size = 10
+    site_text.position = Vector3(24, 2.15, -26.88)
+    site_text.modulate = Color(0.96, 0.91, 0.76)
+    site_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    site_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    add_child(site_text)
+
+    var workshop_text := Label3D.new()
+    workshop_text.name = "WorkshopSignText"
+    workshop_text.text = "OFICINA • MANUTENÇÃO"
+    workshop_text.font_size = 48
+    workshop_text.pixel_size = 0.012
+    workshop_text.outline_size = 10
+    workshop_text.position = Vector3(0, 4.05, -30.32)
+    workshop_text.modulate = Color(1.0, 0.82, 0.34)
+    workshop_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    add_child(workshop_text)
+
     # Balizadores de borda para destacar os limites das rotas do canteiro.
     for marker_index in range(8):
         var marker_x := -31.0 + float(marker_index) * 8.8
