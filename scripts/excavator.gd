@@ -14,6 +14,8 @@ var load_tween: Tween
 var track_rollers: Array[MeshInstance3D] = []
 var cab_pivot: Node3D
 var cab_turn_input := 0.0
+var boom_piston_bodies: Array[MeshInstance3D] = []
+var boom_piston_rods: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     _build_body()
@@ -70,6 +72,13 @@ func _build_arm() -> void:
     arm_pivot = Node3D.new()
     arm_pivot.position = Vector3(0,0.75,2.05)
     boom_pivot.add_child(arm_pivot)
+    for side in [-1.0, 1.0]:
+        var piston_body := _make_cylinder(boom_pivot, 0.105, 1.0, Color(0.22, 0.24, 0.26))
+        var piston_rod := _make_cylinder(boom_pivot, 0.052, 1.0, Color(0.72, 0.75, 0.77))
+        piston_body.position.x = side * 0.3
+        piston_rod.position.x = side * 0.3
+        boom_piston_bodies.append(piston_body)
+        boom_piston_rods.append(piston_rod)
     _box(arm_pivot, Vector3(0,0.05,0.9), Vector3(0.48,0.5,1.9), Color(0.83,0.52,0.1))
     bucket_pivot = Node3D.new()
     bucket_pivot.position = Vector3(0,0.0,1.8)
@@ -90,6 +99,28 @@ func _build_arm() -> void:
     bucket_load_visual.scale = Vector3(1.0, 0.01, 1.0)
     bucket_pivot.add_child(bucket_load_visual)
 
+func _make_cylinder(parent: Node3D, radius: float, height: float, tint: Color) -> MeshInstance3D:
+    var piston := MeshInstance3D.new()
+    var cylinder := CylinderMesh.new()
+    cylinder.top_radius = radius
+    cylinder.bottom_radius = radius
+    cylinder.height = height
+    piston.mesh = cylinder
+    var material := StandardMaterial3D.new()
+    material.albedo_color = tint
+    material.metallic = 0.72
+    material.roughness = 0.32
+    piston.material_override = material
+    parent.add_child(piston)
+    return piston
+
+func _align_piston(piston: MeshInstance3D, start: Vector3, finish: Vector3) -> void:
+    var axis := finish - start
+    piston.position = (start + finish) * 0.5
+    piston.scale = Vector3.ONE
+    piston.scale.y = maxf(axis.length(), 0.05)
+    piston.quaternion = Quaternion(Vector3.UP, axis.normalized())
+
 func animate_drive(throttle_input: float, delta: float) -> void:
     var rotation_amount := -throttle_input * 5.0 * delta
     for roller in track_rollers:
@@ -99,6 +130,13 @@ func _process(delta: float) -> void:
     cab_pivot.rotation.y = move_toward(cab_pivot.rotation.y, cab_pivot.rotation.y + cab_turn_input * delta * 0.85, delta * 1.4)
     boom_pivot.rotation.x = clampf(boom_pivot.rotation.x + boom_input * delta * 0.65, -0.65, 0.55)
     bucket_pivot.rotation.x = clampf(bucket_pivot.rotation.x + bucket_input * delta * 1.0, -0.9, 0.9)
+    for i in range(boom_piston_bodies.size()):
+        var side := -1.0 if i == 0 else 1.0
+        var base_point := Vector3(side * 0.3, -0.05, 0.25)
+        var arm_point := arm_pivot.position + arm_pivot.transform.basis * Vector3(side * 0.3, 0.15, 0.55)
+        var midpoint := base_point.lerp(arm_point, 0.58)
+        _align_piston(boom_piston_bodies[i], base_point, midpoint)
+        _align_piston(boom_piston_rods[i], midpoint, arm_point)
     bucket_angle = bucket_pivot.rotation.x
 
 func scoop() -> bool:
