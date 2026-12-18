@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 func scoop() -> bool:
     if material_units >= max_material:
         return false
-    if boom_pivot.rotation.x < -0.12 and bucket_angle > 0.25:
+    if boom_pivot.rotation.x > 0.12 and bucket_angle > 0.25:
         material_units += 1
         return true
     return false
