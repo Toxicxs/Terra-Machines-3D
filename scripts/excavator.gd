@@ -76,6 +76,7 @@ func _build_body() -> void:
             track_rollers.append(roller)
     _build_track_links()
     _build_track_guards()
+    _build_upper_deck()
     cab_pivot = Node3D.new()
     cab_pivot.position = Vector3(0, 0.85, 0)
     add_child(cab_pivot)
@@ -144,6 +145,34 @@ func _build_access_details() -> void:
     rail.rotation.x = PI * 0.5
 
 
+
+
+func _build_upper_deck() -> void:
+    # Plataforma giratória em camadas, com aro de rolamento e parafusos periféricos.
+    var lower_ring := _make_cylinder(self, 0.98, 0.12, Color(0.12,0.14,0.16))
+    lower_ring.position = Vector3(0, 1.08, 0)
+    var bearing_band := _make_cylinder(self, 0.91, 0.07, Color(0.48,0.5,0.52))
+    bearing_band.position = Vector3(0, 1.17, 0)
+    var upper_plate := _make_cylinder(self, 0.84, 0.09, Color(0.78,0.49,0.1))
+    upper_plate.position = Vector3(0, 1.23, 0)
+    for bolt_index in range(12):
+        var angle := TAU * float(bolt_index) / 12.0
+        var bolt := _make_cylinder(self, 0.035, 0.035, Color(0.72,0.74,0.75))
+        bolt.position = Vector3(cos(angle) * 0.93, 1.16, sin(angle) * 0.93)
+    # Grades adicionais e painéis de ventilação no compartimento traseiro.
+    for side in [-1.0, 1.0]:
+        _box(self, Vector3(side * 1.19, 1.2, -0.78), Vector3(0.035,0.28,0.82), Color(0.18,0.2,0.21))
+        for vent_index in range(5):
+            _box(self, Vector3(side * 1.215, 1.2, -1.08 + float(vent_index) * 0.15), Vector3(0.025,0.035,0.09), Color(0.68,0.7,0.71))
+        # Alças de manutenção junto às tampas laterais.
+        for z_pos in [-1.1, -0.38]:
+            var handle := _make_cylinder(self, 0.022, 0.22, Color(0.72,0.74,0.75))
+            handle.position = Vector3(side * 1.44, 1.08, z_pos)
+            handle.rotation.z = PI * 0.5
+    # Chapas de acabamento ao redor da plataforma superior.
+    for side in [-1.0, 1.0]:
+        var deck_guard := _box(self, Vector3(side * 1.12, 1.32, -0.05), Vector3(0.08,0.12,1.45), Color(0.82,0.51,0.1))
+        deck_guard.material_override.metallic = 0.32
 
 func _build_track_links() -> void:
     # Esteiras em formato de cápsula: elos individuais leves, com sapatas em relevo.
