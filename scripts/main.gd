@@ -43,6 +43,22 @@ var service_truck: Node3D
 var grader: Node3D
 var roller: Node3D
 var articulated_truck: Node3D
+var player_arm_left: Node3D
+var player_arm_right: Node3D
+var player_leg_left: Node3D
+var player_leg_right: Node3D
+var player_walk_phase := 0.0
+var player_body: Node3D
+var loader_boom: Node3D
+var loader_bucket: Node3D
+var loader_bucket_units := 0
+var loader_boom_axis := 0.0
+var loader_bucket_axis := 0.0
+var water_particles: CPUParticles3D
+var water_spraying := false
+var water_level := 100.0
+var water_timer := 0.0
+var wet_ground_marks: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     _build_world()
@@ -420,6 +436,8 @@ func _build_equipment() -> void:
     grader = _build_fleet_vehicle("MotorGrader", Vector3(-27, 0, -10), 0)
     roller = _build_fleet_vehicle("RoadRoller", Vector3(29, 0, 15), 1)
     articulated_truck = _build_fleet_vehicle("ArticulatedHauler", Vector3(-27, 0, 20), 2)
+    _build_loader_tools()
+    _build_water_spray()
 
 func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
     var vehicle := Node3D.new()
