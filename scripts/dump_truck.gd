@@ -14,6 +14,11 @@ var dump_bed_pivot: Node3D
 var dump_tween: Tween
 var dump_dust: CPUParticles3D
 var cargo_clumps: Array[MeshInstance3D] = []
+var cargo_rest_rotations: Array[Vector3] = []
+var cargo_rest_positions: Array[Vector3] = []
+var cargo_motion_time := 0.0
+var cargo_motion_strength := 0.0
+var cargo_steering := 0.0
 
 func _ready() -> void:
     _build_dump_bed()
@@ -59,6 +64,29 @@ func animate_drive(throttle_input: float, steering_input: float, delta: float) -
     for wheel in front_wheels:
         wheel.rotation.y = lerpf(wheel.rotation.y, steering_input * 0.32, clampf(delta * 7.0, 0.0, 1.0))
     suspension_strength = move_toward(suspension_strength, absf(throttle_input), delta * 2.4)
+    cargo_motion_strength = move_toward(cargo_motion_strength, absf(throttle_input) * 0.75, delta * 1.8)
+    cargo_steering = move_toward(cargo_steering, steering_input, delta * 3.0)
+    cargo_motion_time += delta * (1.5 + absf(throttle_input) * 3.5)
+    if dump_tween == null or not dump_tween.is_running():
+        for i in range(cargo_clumps.size()):
+            var clump := cargo_clumps[i]
+            if not clump.visible:
+                continue
+            var phase := cargo_motion_time * 1.7 + float(i) * 0.83
+            var rest_rotation: Vector3 = cargo_rest_rotations[i]
+            var rest_position: Vector3 = cargo_rest_positions[i]
+            var target_rotation := rest_rotation + Vector3(
+                sin(phase) * cargo_motion_strength * 0.025,
+                0.0,
+                -cargo_steering * cargo_motion_strength * 0.035 + cos(phase * 0.7) * cargo_motion_strength * 0.018
+            )
+            clump.rotation = clump.rotation.lerp(target_rotation, clampf(delta * 5.0, 0.0, 1.0))
+            var target_position := rest_position + Vector3(
+                cargo_steering * cargo_motion_strength * 0.018,
+                sin(phase) * cargo_motion_strength * 0.012,
+                0.0
+            )
+            clump.position = clump.position.lerp(target_position, clampf(delta * 4.0, 0.0, 1.0))
     suspension_time += delta * (2.0 + absf(throttle_input) * 8.0)
     for i in range(wheel_nodes.size()):
         var wheel_phase := suspension_time + float(i) * PI * 0.5
@@ -129,6 +157,7 @@ func receive_material(amount: int) -> int:
             var target_clump_position: Vector3 = clump.get_meta("bed_position")
             target_clump_position.y = cargo_top + 0.045 + float(i % 3) * 0.025
             clump.position = target_clump_position
+            cargo_rest_positions[i] = target_clump_position
             clump.scale = Vector3.ZERO
             cargo_tween.tween_property(clump, "scale", target_clump_scale, 0.28)
     return accepted
@@ -160,6 +189,10 @@ func _build_cargo_clumps() -> void:
         clump.set_meta("full_scale", full_scale)
         clump.set_meta("bed_position", Vector3(positions[i].x, 0.9, positions[i].y))
         clump.position = Vector3(positions[i].x, 0.9, positions[i].y)
+        var rest_rotation := Vector3(float(i % 3) * 0.08, float(i % 5) * 0.19, float(i % 4) * 0.07)
+        clump.rotation = rest_rotation
+        cargo_rest_rotations.append(rest_rotation)
+        cargo_rest_positions.append(clump.position)
         clump.scale = Vector3.ZERO
         clump.visible = false
         dump_bed_pivot.add_child(clump)
