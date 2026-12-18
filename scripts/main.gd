@@ -261,7 +261,8 @@ func _process(delta: float) -> void:
         machine.throttle = drive
         machine.steering = turn
     else:
-        active_machine.rotate_y(-turn * 1.15 * delta * (1.0 if drive >= 0.0 else -1.0))
+        if active_machine != excavator:
+            active_machine.rotate_y(-turn * 1.15 * delta * (1.0 if drive >= 0.0 else -1.0))
         active_machine.translate(Vector3(0, 0, -drive * 7.0 * delta))
     if active_machine == truck:
         truck.animate_drive(drive, turn, delta)
@@ -269,6 +270,7 @@ func _process(delta: float) -> void:
         excavator.animate_drive(drive, delta)
     elif active_machine == machine:
         _animate_dozer_tracks(drive, delta)
+    excavator.cab_turn_input = turn if active_machine == excavator else 0.0
     excavator.boom_input = arm_axis if active_machine == excavator else 0.0
     excavator.bucket_input = bucket_axis if active_machine == excavator else 0.0
     _update_camera(delta)
