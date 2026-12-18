@@ -7,18 +7,22 @@ var cargo_visual: MeshInstance3D
 var cargo_tween: Tween
 var wheel_nodes: Array[MeshInstance3D] = []
 var front_wheels: Array[MeshInstance3D] = []
+var dump_bed_pivot: Node3D
+var dump_tween: Tween
+var dump_dust: CPUParticles3D
 
 func _ready() -> void:
+    _build_dump_bed()
     cargo_visual = MeshInstance3D.new()
     var cargo_mesh := BoxMesh.new()
     cargo_mesh.size = Vector3(1.95, 0.25, 2.0)
     cargo_visual.mesh = cargo_mesh
-    cargo_visual.position = Vector3(0, 1.95, 0.65)
+    cargo_visual.position = Vector3(0, 0.68, 0.12)
+    dump_bed_pivot.add_child(cargo_visual)
     var cargo_mat := StandardMaterial3D.new()
     cargo_mat.albedo_color = Color(0.42, 0.29, 0.17)
     cargo_mat.roughness = 1.0
     cargo_visual.material_override = cargo_mat
-    add_child(cargo_visual)
     cargo_visual.visible = false
     cargo_visual.scale = Vector3(1.0, 0.01, 1.0)
     _part(Vector3(0,0.75,0), Vector3(2.5,0.8,4.2), Color(0.16,0.32,0.48))
@@ -68,11 +72,18 @@ func unload_cargo() -> int:
     load_units = 0
     if cargo_tween != null and cargo_tween.is_running():
         cargo_tween.kill()
-    cargo_tween = create_tween()
-    cargo_tween.set_trans(Tween.TRANS_CUBIC)
-    cargo_tween.set_ease(Tween.EASE_IN_OUT)
-    cargo_tween.tween_property(cargo_visual, "scale", Vector3(1.0, 0.01, 1.0), 0.45)
-    cargo_tween.tween_callback(func(): cargo_visual.visible = false)
+    if dump_tween != null and dump_tween.is_running():
+        dump_tween.kill()
+    dump_tween = create_tween()
+    dump_tween.set_trans(Tween.TRANS_CUBIC)
+    dump_tween.set_ease(Tween.EASE_IN_OUT)
+    dump_tween.tween_property(dump_bed_pivot, "rotation:x", deg_to_rad(34.0), 0.65)
+    dump_tween.parallel().tween_property(cargo_visual, "scale", Vector3(1.0, 0.01, 1.0), 0.85).set_delay(0.25)
+    dump_tween.tween_property(dump_bed_pivot, "rotation:x", 0.0, 0.7)
+    dump_tween.tween_callback(func(): cargo_visual.visible = false)
+    if dump_dust != null:
+        dump_dust.restart()
+        dump_dust.emitting = true
     return unloaded
 
 func receive_material(amount: int) -> int:
@@ -81,7 +92,7 @@ func receive_material(amount: int) -> int:
     cargo_visual.visible = load_units > 0
     var fill_ratio := float(load_units) / float(capacity)
     var target_scale := Vector3(1.0, 0.01 + fill_ratio * 3.0, 1.0)
-    var target_position := Vector3(0, 1.95 + fill_ratio * 0.2, 0.65)
+    var target_position := Vector3(0, 0.68 + fill_ratio * 0.2, 0.12)
     if cargo_tween != null and cargo_tween.is_running():
         cargo_tween.kill()
     cargo_tween = create_tween()
@@ -91,3 +102,40 @@ func receive_material(amount: int) -> int:
     cargo_tween.tween_property(cargo_visual, "scale", target_scale, 0.32)
     cargo_tween.tween_property(cargo_visual, "position", target_position, 0.32)
     return accepted
+
+func _build_dump_bed() -> void:
+    dump_bed_pivot = Node3D.new()
+    dump_bed_pivot.position = Vector3(0, 1.0, 1.05)
+    add_child(dump_bed_pivot)
+    _bed_part(Vector3(0, 0.22, 0), Vector3(2.18, 0.12, 2.45), Color(0.24, 0.27, 0.29))
+    for side in [-1.0, 1.0]:
+        _bed_part(Vector3(side * 1.06, 0.55, 0), Vector3(0.09, 0.58, 2.45), Color(0.18, 0.34, 0.47))
+    _bed_part(Vector3(0, 0.55, 1.19), Vector3(2.18, 0.58, 0.09), Color(0.18, 0.34, 0.47))
+    _bed_part(Vector3(0, 0.55, -1.19), Vector3(2.18, 0.58, 0.09), Color(0.18, 0.34, 0.47))
+    dump_dust = CPUParticles3D.new()
+    dump_dust.amount = 24
+    dump_dust.lifetime = 1.0
+    dump_dust.one_shot = true
+    dump_dust.explosiveness = 0.9
+    dump_dust.direction = Vector3(0, 1, 0)
+    dump_dust.spread = 38.0
+    dump_dust.gravity = Vector3(0, -2.2, 0)
+    dump_dust.initial_velocity_min = 1.0
+    dump_dust.initial_velocity_max = 2.4
+    dump_dust.scale_amount_min = 0.08
+    dump_dust.scale_amount_max = 0.2
+    dump_dust.color = Color(0.48, 0.35, 0.22, 0.65)
+    dump_dust.position = Vector3(0, 0.1, 1.35)
+    dump_bed_pivot.add_child(dump_dust)
+
+func _bed_part(pos: Vector3, size: Vector3, tint: Color) -> void:
+    var node := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    node.mesh = mesh
+    node.position = pos
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = tint
+    mat.roughness = 0.82
+    node.material_override = mat
+    dump_bed_pivot.add_child(node)
