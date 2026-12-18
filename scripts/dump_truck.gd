@@ -5,6 +5,8 @@ var load_units := 0
 var capacity := 20
 var cargo_visual: MeshInstance3D
 var cargo_tween: Tween
+var wheel_nodes: Array[MeshInstance3D] = []
+var front_wheels: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     cargo_visual = MeshInstance3D.new()
@@ -36,6 +38,16 @@ func _ready() -> void:
             mat.albedo_color = Color(0.08,0.08,0.08)
             wheel.material_override = mat
             add_child(wheel)
+            wheel_nodes.append(wheel)
+            if z < 0.0:
+                front_wheels.append(wheel)
+
+func animate_drive(throttle_input: float, steering_input: float, delta: float) -> void:
+    var rolling_speed := -throttle_input * 5.5 * delta
+    for wheel in wheel_nodes:
+        wheel.rotate_object_local(Vector3.RIGHT, rolling_speed)
+    for wheel in front_wheels:
+        wheel.rotation.y = lerpf(wheel.rotation.y, steering_input * 0.32, clampf(delta * 7.0, 0.0, 1.0))
 
 func _part(pos: Vector3, size: Vector3, tint: Color) -> void:
     var node := MeshInstance3D.new()
