@@ -838,13 +838,13 @@ func _update_exhaust_effects(engine_running: bool, throttle_amount: float) -> vo
         emitter.emitting = engine_running
         if engine_running:
             # Fumaça discreta em marcha lenta e mais densa quando o motor trabalha sob carga.
-            emitter.amount_ratio = 0.28 + load * 0.72
+            emitter.amount = int(round(24.0 + load * 40.0))
             emitter.initial_velocity_max = 0.95 + load * 0.72
             emitter.scale_amount_max = 0.26 + load * 0.16
             emitter.color = Color(0.34, 0.35, 0.36, 0.24 + load * 0.13)
             emitter.direction = Vector3(wind_strength * 0.18, 1.0, 0.025)
         else:
-            emitter.amount_ratio = 0.0
+            emitter.amount = 0
 
 func _build_vehicle() -> void:
     machine = VehicleScript.new()
