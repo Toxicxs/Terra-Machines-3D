@@ -91,6 +91,13 @@ func _build_body() -> void:
         for z_side in [-1.0, 1.0]:
             _box(cab_pivot, Vector3(0.35 + x_side * 0.51, 1.0, -0.25 + z_side * 0.51), Vector3(0.09, 1.0, 0.09), Color(0.88,0.56,0.12))
     _box(cab_pivot, Vector3(0.35, 1.52, -0.25), Vector3(1.22, 0.12, 1.22), Color(0.86,0.53,0.1))
+    # Faróis de trabalho no teto: dois focos dianteiros e um auxiliar traseiro.
+    for x_side in [-1.0, 1.0]:
+        _add_work_light(cab_pivot, Vector3(0.35 + x_side * 0.43, 1.61, 0.38), Color(1.0,0.88,0.64), 2.2, 17.0, Vector3(-22.0, 180.0, 0.0))
+    _add_work_light(cab_pivot, Vector3(0.35, 1.61, -0.82), Color(1.0,0.88,0.64), 1.6, 12.0, Vector3(-12.0, 0.0, 0.0))
+    # Giroflex âmbar de segurança no teto.
+    _make_lamp(cab_pivot, Vector3(-0.12, 1.66, -0.18), Color(1.0,0.48,0.06))
+    _make_lamp(cab_pivot, Vector3(0.82, 1.66, -0.18), Color(1.0,0.48,0.06))
     var front_glass := _box(cab_pivot, Vector3(0.35, 1.04, -0.78), Vector3(0.91,0.78,0.025), Color(0.25,0.55,0.68))
     front_glass.material_override = glass
     var rear_glass := _box(cab_pivot, Vector3(0.35, 1.04, 0.28), Vector3(0.91,0.78,0.025), Color(0.25,0.55,0.68))
@@ -125,6 +132,9 @@ func _build_body() -> void:
         mirror_arm.rotation.z = PI * 0.5
         _box(cab_pivot, Vector3(0.35 + x_side * 0.82, 1.2, -0.48), Vector3(0.08,0.2,0.28), Color(0.12,0.13,0.14))
     _build_access_details()
+    # Luzes de segurança traseiras adicionais, voltadas para a área de trabalho.
+    _add_work_light(self, Vector3(-0.72, 1.48, -1.62), Color(1.0,0.88,0.64), 1.8, 15.0, Vector3(-18.0, 0.0, 0.0))
+    _add_work_light(self, Vector3(0.72, 1.48, -1.62), Color(1.0,0.88,0.64), 1.8, 15.0, Vector3(-18.0, 0.0, 0.0))
 
 func _build_access_details() -> void:
     # Degraus metálicos com superfície antiderrapante junto ao lado de acesso.
@@ -281,11 +291,30 @@ func _make_lamp(parent: Node3D, pos: Vector3, tint: Color) -> void:
     lamp.material_override = lamp_material
     parent.add_child(lamp)
 
+func _add_work_light(parent: Node3D, pos: Vector3, tint: Color, energy: float, range_value: float, angles: Vector3) -> void:
+    var housing := _box(parent, pos + Vector3(0, -0.08, 0), Vector3(0.28,0.16,0.22), Color(0.12,0.13,0.14))
+    housing.material_override.metallic = 0.48
+    _make_lamp(parent, pos, tint)
+    var beam := SpotLight3D.new()
+    beam.position = pos
+    beam.rotation_degrees = angles
+    beam.light_color = tint
+    beam.light_energy = energy
+    beam.spot_range = range_value
+    beam.spot_angle = 38.0
+    beam.shadow_enabled = false
+    parent.add_child(beam)
+
 func _build_arm() -> void:
     boom_pivot = Node3D.new()
     boom_pivot.position = Vector3(0, 0.85, 0.85)
     cab_pivot.add_child(boom_pivot)
     _box(boom_pivot, Vector3(0,0.55,1.0), Vector3(0.65,0.7,2.3), Color(0.92,0.61,0.13))
+    # Faróis compactos montados na lança, acompanhando sua articulação.
+    for side in [-1.0, 1.0]:
+        _box(boom_pivot, Vector3(side * 0.34, 0.9, 1.62), Vector3(0.16,0.13,0.2), Color(0.16,0.17,0.18))
+        _make_lamp(boom_pivot, Vector3(side * 0.34, 0.91, 1.73), Color(1.0,0.9,0.68))
+    _add_work_light(boom_pivot, Vector3(0, 0.92, 1.76), Color(1.0,0.9,0.68), 2.4, 20.0, Vector3(-32.0, 180.0, 0.0))
     # Reforços soldados e conjunto de pino/buchas na articulação principal.
     for side in [-1.0, 1.0]:
         var boom_gusset := _box(boom_pivot, Vector3(side * 0.34, 0.38, 1.48), Vector3(0.12, 0.42, 0.72), Color(0.72,0.45,0.09))
