@@ -61,6 +61,9 @@ const TruckScript = preload("res://scripts/dump_truck.gd")
 const AudioScript = preload("res://scripts/machine_audio.gd")
 var machine: ConstructionVehicle
 var hud: CanvasLayer
+var settings_panel: PanelContainer
+var settings_overlay: ColorRect
+var settings_open := false
 var status_label: Label
 var mission_label: Label
 var throttle_value := 0.0
@@ -1153,6 +1156,7 @@ func _build_machine_effects() -> void:
     var root := Control.new()
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    root.process_mode = Node.PROCESS_MODE_ALWAYS
     hud.add_child(root)
 
     var top_panel := PanelContainer.new()
@@ -1239,6 +1243,21 @@ func _build_machine_effects() -> void:
     enter_button.custom_minimum_size = Vector2(156, 44)
     enter_button.pressed.connect(_toggle_vehicle_entry)
     root.add_child(enter_button)
+
+    var settings_button := Button.new()
+    settings_button.text = "⚙ CONFIG."
+    settings_button.anchor_left = 1.0
+    settings_button.anchor_top = 0.0
+    settings_button.anchor_right = 1.0
+    settings_button.anchor_bottom = 0.0
+    settings_button.offset_left = -142
+    settings_button.offset_top = 92
+    settings_button.offset_right = -18
+    settings_button.offset_bottom = 132
+    settings_button.custom_minimum_size = Vector2(124, 40)
+    settings_button.pressed.connect(_toggle_settings)
+    root.add_child(settings_button)
+    _build_settings_panel(root)
 
     var joystick := VirtualJoystick.new()
     joystick.name = "MoveJoystick"
@@ -1334,6 +1353,102 @@ func _build_machine_effects() -> void:
     _add_task_button(retro_tasks, "RETRO: DESCARREGAR", _backhoe_dump)
     _add_task_button(retro_tasks, "PÁ: DESCARREGAR", _loader_dump)
     _add_task_button(retro_tasks, "ENTREGAR", _unload_material)
+
+func _build_settings_panel(root: Control) -> void:
+    settings_overlay = ColorRect.new()
+    settings_overlay.color = Color(0.008, 0.018, 0.03, 0.78)
+    settings_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    settings_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+    settings_overlay.visible = false
+    root.add_child(settings_overlay)
+
+    settings_panel = PanelContainer.new()
+    settings_panel.anchor_left = 0.5
+    settings_panel.anchor_top = 0.5
+    settings_panel.anchor_right = 0.5
+    settings_panel.anchor_bottom = 0.5
+    settings_panel.offset_left = -190
+    settings_panel.offset_top = -190
+    settings_panel.offset_right = 190
+    settings_panel.offset_bottom = 190
+    settings_panel.custom_minimum_size = Vector2(380, 380)
+    settings_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+    settings_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+    settings_panel.visible = false
+    root.add_child(settings_panel)
+
+    var content := VBoxContainer.new()
+    content.add_theme_constant_override("separation", 12)
+    settings_panel.add_child(content)
+
+    var heading := Label.new()
+    heading.text = "CONFIGURAÇÕES"
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    heading.add_theme_font_size_override("font_size", 22)
+    heading.add_theme_color_override("font_color", Color(1.0, 0.78, 0.24))
+    content.add_child(heading)
+
+    var volume_label := Label.new()
+    volume_label.text = "Volume geral"
+    content.add_child(volume_label)
+    var volume_slider := HSlider.new()
+    volume_slider.min_value = 0.0
+    volume_slider.max_value = 100.0
+    volume_slider.step = 1.0
+    volume_slider.value = AudioServer.get_bus_volume_linear(AudioServer.get_bus_index("Master")) * 100.0
+    volume_slider.custom_minimum_size = Vector2(0, 30)
+    volume_slider.value_changed.connect(func(value: float):
+        var bus := AudioServer.get_bus_index("Master")
+        AudioServer.set_bus_volume_linear(bus, value / 100.0)
+    )
+    content.add_child(volume_slider)
+
+    var shadows := CheckButton.new()
+    shadows.text = "Sombras dinâmicas"
+    shadows.button_pressed = world_sun.shadow_enabled if world_sun != null else false
+    shadows.toggled.connect(func(enabled: bool):
+        if world_sun != null:
+            world_sun.shadow_enabled = enabled
+    )
+    content.add_child(shadows)
+
+    var fog := CheckButton.new()
+    fog.text = "Névoa e distância do cenário"
+    fog.button_pressed = world_environment.environment.fog_enabled if world_environment != null else true
+    fog.toggled.connect(func(enabled: bool):
+        if world_environment != null:
+            world_environment.environment.fog_enabled = enabled
+    )
+    content.add_child(fog)
+
+    var note := Label.new()
+    note.text = "As opções gráficas ajudam a ajustar o desempenho do celular."
+    note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    note.add_theme_font_size_override("font_size", 12)
+    note.add_theme_color_override("font_color", Color(0.78, 0.83, 0.88))
+    content.add_child(note)
+
+    var resume := Button.new()
+    resume.text = "VOLTAR AO JOGO"
+    resume.custom_minimum_size = Vector2(0, 48)
+    resume.pressed.connect(_toggle_settings)
+    content.add_child(resume)
+
+func _toggle_settings() -> void:
+    settings_open = not settings_open
+    if settings_overlay != null:
+        settings_overlay.visible = settings_open
+    if settings_panel != null:
+        settings_panel.visible = settings_open
+    if settings_open:
+        walk_input = Vector2.ZERO
+        throttle_value = 0.0
+        steering_value = 0.0
+        arm_axis = 0.0
+        bucket_axis = 0.0
+        get_tree().paused = true
+    else:
+        get_tree().paused = false
 
 func _hud_panel_style() -> StyleBox:
     var style := StyleBoxFlat.new()
