@@ -72,6 +72,12 @@ func _build_vehicle() -> void:
     machine.name = "Bulldozer"
     machine.position = Vector3(0, 1.1, 4)
     add_child(machine)
+    var body_collision := CollisionShape3D.new()
+    var body_shape := BoxShape3D.new()
+    body_shape.size = Vector3(3.0, 2.2, 4.2)
+    body_collision.shape = body_shape
+    body_collision.position = Vector3(0, 0.9, 0)
+    machine.add_child(body_collision)
     _vehicle_part(machine, Vector3(0, 0.65, 0), Vector3(2.8, 1.0, 4.0), Color(0.82,0.55,0.12))
     _vehicle_part(machine, Vector3(0, 1.55, -0.35), Vector3(1.45, 1.0, 1.65), Color(0.18,0.24,0.28))
     _vehicle_part(machine, Vector3(0, 0.35, -2.0), Vector3(3.2, 0.8, 0.35), Color(0.48,0.5,0.52))
@@ -120,8 +126,8 @@ func _build_hud() -> void:
     column.add_child(status_label)
     _add_control_button("▲ ACELERAR", Vector2(-190, -150), "accelerate")
     _add_control_button("▼ RÉ", Vector2(-190, -92), "reverse")
-    _add_control_button("◀", Vector2(24, -150), "steer_left")
-    _add_control_button("▶", Vector2(112, -150), "steer_right")
+    _add_control_button("◀", Vector2(-100, -150), "steer_left")
+    _add_control_button("▶", Vector2(-12, -150), "steer_right")
     var help := Label.new()
     help.text = "W/S: acelerar e ré   •   A/D: virar"
     help.position = Vector2(20, 130)
