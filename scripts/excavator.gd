@@ -61,12 +61,49 @@ func _build_body() -> void:
     cab_pivot.position = Vector3(0, 0.85, 0)
     add_child(cab_pivot)
     _box(cab_pivot, Vector3(0, 0.4, 0.1), Vector3(2.1, 0.8, 2.0), Color(0.9,0.58,0.12))
-    _box(cab_pivot, Vector3(0.35, 1.0, -0.25), Vector3(1.15, 1.0, 1.15), Color(0.18,0.29,0.34))
     var glass := StandardMaterial3D.new()
-    glass.albedo_color = Color(0.25,0.55,0.68,0.65)
+    glass.albedo_color = Color(0.25,0.55,0.68,0.42)
     glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    var window := _box(cab_pivot, Vector3(0.35, 1.05, -0.84), Vector3(0.85,0.65,0.05), Color(0.25,0.55,0.68))
-    window.material_override = glass
+    glass.roughness = 0.12
+    glass.metallic = 0.18
+    # Estrutura da cabine com pilares, deixando o interior visível.
+    for x_side in [-1.0, 1.0]:
+        for z_side in [-1.0, 1.0]:
+            _box(cab_pivot, Vector3(0.35 + x_side * 0.51, 1.0, -0.25 + z_side * 0.51), Vector3(0.09, 1.0, 0.09), Color(0.88,0.56,0.12))
+    _box(cab_pivot, Vector3(0.35, 1.52, -0.25), Vector3(1.22, 0.12, 1.22), Color(0.86,0.53,0.1))
+    var front_glass := _box(cab_pivot, Vector3(0.35, 1.04, -0.78), Vector3(0.91,0.78,0.025), Color(0.25,0.55,0.68))
+    front_glass.material_override = glass
+    var rear_glass := _box(cab_pivot, Vector3(0.35, 1.04, 0.28), Vector3(0.91,0.78,0.025), Color(0.25,0.55,0.68))
+    rear_glass.material_override = glass
+    for x_side in [-1.0, 1.0]:
+        var side_window := _box(cab_pivot, Vector3(0.35 + x_side * 0.56, 1.04, -0.25), Vector3(0.025,0.76,0.88), Color(0.25,0.55,0.68))
+        side_window.material_override = glass
+    # Assento, encosto, painel e volante do operador.
+    _box(cab_pivot, Vector3(0.35, 0.76, 0.02), Vector3(0.48,0.14,0.46), Color(0.12,0.13,0.14))
+    _box(cab_pivot, Vector3(0.35, 1.02, 0.22), Vector3(0.48,0.48,0.14), Color(0.14,0.15,0.16))
+    _box(cab_pivot, Vector3(0.35, 1.02, -0.57), Vector3(0.82,0.18,0.22), Color(0.16,0.17,0.18))
+    var steering_column := _make_cylinder(cab_pivot, 0.035, 0.34, Color(0.18,0.19,0.2))
+    steering_column.position = Vector3(0.35, 0.91, -0.42)
+    steering_column.rotation.x = PI * 0.5
+    var steering_wheel := MeshInstance3D.new()
+    var wheel_mesh := TorusMesh.new()
+    wheel_mesh.inner_radius = 0.12
+    wheel_mesh.outer_radius = 0.16
+    steering_wheel.mesh = wheel_mesh
+    steering_wheel.position = Vector3(0.35, 1.02, -0.55)
+    steering_wheel.rotation.x = PI * 0.5
+    var wheel_material := StandardMaterial3D.new()
+    wheel_material.albedo_color = Color(0.08,0.09,0.1)
+    wheel_material.metallic = 0.35
+    steering_wheel.material_override = wheel_material
+    cab_pivot.add_child(steering_wheel)
+    _box(cab_pivot, Vector3(0.35, 0.91, -0.69), Vector3(0.52,0.08,0.12), Color(0.12,0.13,0.14))
+    for x_side in [-1.0, 1.0]:
+        _box(cab_pivot, Vector3(0.35 + x_side * 0.64, 0.72, -0.22), Vector3(0.12,0.12,0.38), Color(0.18,0.19,0.2))
+        var mirror_arm := _make_cylinder(cab_pivot, 0.018, 0.34, Color(0.22,0.23,0.24))
+        mirror_arm.position = Vector3(0.35 + x_side * 0.68, 1.2, -0.48)
+        mirror_arm.rotation.z = PI * 0.5
+        _box(cab_pivot, Vector3(0.35 + x_side * 0.82, 1.2, -0.48), Vector3(0.08,0.2,0.28), Color(0.12,0.13,0.14))
 
 func _build_arm() -> void:
     boom_pivot = Node3D.new()
