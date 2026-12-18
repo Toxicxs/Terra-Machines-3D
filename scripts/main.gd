@@ -3,6 +3,7 @@ extends Node3D
 const VehicleScript = preload("res://scripts/vehicle.gd")
 const ExcavatorScript = preload("res://scripts/excavator.gd")
 const TruckScript = preload("res://scripts/dump_truck.gd")
+const AudioScript = preload("res://scripts/machine_audio.gd")
 var machine: ConstructionVehicle
 var hud: CanvasLayer
 var status_label: Label
@@ -12,6 +13,7 @@ var steering_value := 0.0
 var delivered := 0
 var excavator: ExcavatorRig
 var truck: MaterialTruck
+var machine_audio: MachineAudio
 var arm_axis := 0.0
 var bucket_axis := 0.0
 var active_machine: Node3D
@@ -30,6 +32,9 @@ func _ready() -> void:
     _build_vehicle()
     _build_equipment()
     _build_machine_effects()
+    machine_audio = AudioScript.new()
+    machine_audio.name = "MachineAudio"
+    add_child(machine_audio)
     active_machine = machine
     _build_camera()
     _build_hud()
@@ -549,6 +554,7 @@ func _process(delta: float) -> void:
         if active_machine != excavator:
             active_machine.rotate_y(-turn * 1.15 * delta * (1.0 if drive >= 0.0 else -1.0))
         active_machine.translate(Vector3(0, 0, -drive * 7.0 * delta))
+    machine_audio.set_engine_state(machine_mode, drive, active_machine.global_position)
     for emitter_index in range(machine_dust_emitters.size()):
         var emitter: CPUParticles3D = machine_dust_emitters[emitter_index]
         emitter.emitting = emitter_index == machine_mode and absf(drive) > 0.22
@@ -643,6 +649,7 @@ func _scoop_material() -> void:
         return
     if excavator.scoop():
         pile_remaining -= 1
+        machine_audio.play_scoop()
         scoop_dust_emitter.restart()
         scoop_dust_emitter.emitting = true
         var remaining_ratio := float(pile_remaining) / 20.0
@@ -664,6 +671,7 @@ func _unload_truck_cargo() -> void:
     if unloaded <= 0:
         mission_label.text = "O caminhão está vazio • Carregue-o na escavadeira"
         return
+    machine_audio.play_dump()
     mission_label.text = "ENTREGA CONCLUÍDA • %d unidades descarregadas na área de estoque" % unloaded
 
 func _unload_material() -> void:
@@ -682,5 +690,7 @@ func _unload_material() -> void:
         mission_label.text = "A caçamba está vazia"
         return
     var accepted := truck.receive_material(amount)
+    if accepted > 0:
+        machine_audio.play_load()
     delivered += accepted
     mission_label.text = "DESCARGA: %d unidades | Total entregue: %d" % [accepted, delivered]
