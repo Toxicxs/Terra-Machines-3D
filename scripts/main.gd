@@ -1661,8 +1661,10 @@ func _build_camera() -> void:
         follow_camera.global_position = player.global_position + Vector3(0, 2.8, 5.2)
         follow_camera.look_at(player.global_position + Vector3(0, 1.35, 0), Vector3.UP)
     else:
+        # Plano de segurança: a câmera fica ao sul do canteiro e deve olhar
+        # para o centro da área jogável (eixo -Z), nunca para fora do mapa.
         follow_camera.global_position = Vector3(2.5, 3.0, 13.2)
-        follow_camera.look_at(Vector3(2.5, 1.35, 8.0), Vector3.UP)
+        follow_camera.look_at(Vector3(0.0, 0.8, 0.0), Vector3.UP)
     follow_camera.make_current()
 
 func _build_hud() -> void:
