@@ -166,23 +166,32 @@ func _build_world() -> void:
     environment.background_mode = Environment.BG_SKY
     var sky := Sky.new()
     var sky_material := ProceduralSkyMaterial.new()
-    sky_material.sky_top_color = Color(0.18, 0.38, 0.68)
-    sky_material.sky_horizon_color = Color(0.72, 0.78, 0.84)
-    sky_material.ground_bottom_color = Color(0.12, 0.13, 0.15)
-    sky_material.ground_horizon_color = Color(0.42, 0.46, 0.48)
+    # Direção de arte estilizada: céu azul vivo e horizonte quente.
+    sky_material.sky_top_color = Color(0.12, 0.48, 0.88)
+    sky_material.sky_horizon_color = Color(0.72, 0.86, 0.98)
+    sky_material.ground_bottom_color = Color(0.24, 0.30, 0.34)
+    sky_material.ground_horizon_color = Color(0.62, 0.70, 0.72)
     sky.sky_material = sky_material
     environment.sky = sky
     world_environment = env
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color = Color(0.72, 0.78, 0.85)
-    environment.ambient_light_energy = 0.8
+    environment.ambient_light_color = Color(0.82, 0.88, 1.0)
+    environment.ambient_light_energy = 0.95
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    environment.tonemap_exposure = 1.08
+    environment.tonemap_white = 1.15
+    environment.fog_enabled = true
+    environment.fog_light_color = Color(0.67, 0.79, 0.91)
+    environment.fog_density = 0.0018
     env.environment = environment
     add_child(env)
     var sun := DirectionalLight3D.new()
     world_sun = sun
     sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.25
+    sun.light_energy = 1.45
+    sun.light_color = Color(1.0, 0.91, 0.76)
     sun.shadow_enabled = true
+    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
     add_child(sun)
     moon_visual = MeshInstance3D.new()
     moon_visual.name = "NightMoon"
@@ -203,8 +212,9 @@ func _build_world() -> void:
     ground.mesh = plane
     ground.position.y = -0.15
     var soil := StandardMaterial3D.new()
-    soil.albedo_color = Color(0.38, 0.29, 0.19)
+    soil.albedo_color = Color(0.53, 0.36, 0.22)
     soil.roughness = 1.0
+    soil.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     ground_soil_material = soil
     ground.material_override = soil
     add_child(ground)
@@ -275,8 +285,9 @@ func _build_vegetation() -> void:
         crown.position = p + Vector3(0, 2.55, 0)
         crown.scale = Vector3(1.0 + float(i % 2) * 0.18, 1.0, 0.9)
         var leaf_mat := StandardMaterial3D.new()
-        leaf_mat.albedo_color = Color(0.19 + float(i % 3) * 0.025, 0.29 + float(i % 2) * 0.035, 0.15)
+        leaf_mat.albedo_color = Color(0.20 + float(i % 3) * 0.035, 0.48 + float(i % 2) * 0.07, 0.16)
         leaf_mat.roughness = 1.0
+        leaf_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
         crown.material_override = leaf_mat
         add_child(crown)
         wind_nodes.append(crown)
@@ -290,8 +301,9 @@ func _build_vegetation() -> void:
         bush.position = bush_positions[i]
         bush.scale = Vector3(1.4, 0.7, 1.0)
         var bush_mat := StandardMaterial3D.new()
-        bush_mat.albedo_color = Color(0.20, 0.27 + float(i % 3) * 0.025, 0.13)
+        bush_mat.albedo_color = Color(0.24, 0.43 + float(i % 3) * 0.045, 0.16)
         bush_mat.roughness = 1.0
+        bush_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
         bush.material_override = bush_mat
         add_child(bush)
     for i in range(18):
@@ -826,14 +838,16 @@ func _build_player() -> void:
     player.add_child(player_body)
 
     var workwear := StandardMaterial3D.new()
-    workwear.albedo_color = Color(0.86, 0.30, 0.055)
+    workwear.albedo_color = Color(0.96, 0.38, 0.045)
     workwear.roughness = 0.88
+    workwear.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     var skin := StandardMaterial3D.new()
     skin.albedo_color = Color(0.66, 0.43, 0.30)
     skin.roughness = 0.9
     var helmet_mat := StandardMaterial3D.new()
-    helmet_mat.albedo_color = Color(0.98, 0.63, 0.055)
+    helmet_mat.albedo_color = Color(1.0, 0.72, 0.06)
     helmet_mat.roughness = 0.62
+    helmet_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     var reflective := StandardMaterial3D.new()
     reflective.albedo_color = Color(0.95, 0.83, 0.24)
     reflective.emission_enabled = true
