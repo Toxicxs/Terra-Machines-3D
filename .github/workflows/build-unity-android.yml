@@ -13,19 +13,43 @@ permissions:
   contents: read
 
 jobs:
-  build-android:
-    name: Build Unity Android APK
+  preflight:
+    name: Validate Unity project and check build authorization
     runs-on: ubuntu-latest
+    outputs:
+      has_license: ${{ steps.license.outputs.available }}
     steps:
-      - name: Check Unity license secret
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate project files
+        run: |
+          test -f UnityPrototype/ProjectSettings/ProjectVersion.txt
+          test -f UnityPrototype/Packages/manifest.json
+          test -f UnityPrototype/Assets/Scripts/PrototypeBootstrap.cs
+          test -f UnityPrototype/Assets/Editor/PrototypeProjectSetup.cs
+          python3 -m json.tool UnityPrototype/Packages/manifest.json >/dev/null
+          echo "Unity project structure and package manifest are valid."
+
+      - name: Check whether a Unity license is available
+        id: license
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         run: |
-          if [ -z "$UNITY_LICENSE" ]; then
-            echo "::error::Missing UNITY_LICENSE secret. Add a Unity Personal/Pro license XML as a repository Actions secret named UNITY_LICENSE."
-            exit 1
+          if [ -n "$UNITY_LICENSE" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "A Unity license secret is available; Android build can run."
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Project validation passed. APK build was skipped because no Unity license is configured."
           fi
 
+  build-android:
+    name: Build Unity Android APK
+    needs: preflight
+    if: needs.preflight.outputs.has_license == 'true'
+    runs-on: ubuntu-latest
+    steps:
       - name: Checkout
         uses: actions/checkout@v4
 
