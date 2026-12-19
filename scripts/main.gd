@@ -131,6 +131,7 @@ var blade_scrape_timer := 0.0
 var excavation_marks: Array[MeshInstance3D] = []
 var pile_scoop_marks: Array[MeshInstance3D] = []
 var player: CharacterBody3D
+var player_collision: CollisionShape3D
 var on_foot := true
 var walk_input := Vector2.ZERO
 var movement_joystick: Control
@@ -1613,6 +1614,7 @@ func _build_player() -> void:
     shape.height = 1.85
     collision.shape = shape
     collision.position.y = 0.94
+    player_collision = collision
     player.add_child(collision)
     add_child(player)
 
@@ -1860,11 +1862,12 @@ func _build_hud() -> void:
         if index == 0:
             if not on_foot:
                 _toggle_vehicle_entry()
-        else:
-            if on_foot:
-                _select_machine(index - 1)
             else:
-                _select_machine(index - 1)
+                mission_label.text = "A PÉ • Aproxime-se de uma máquina e toque em ENTRAR"
+        elif on_foot:
+            _enter_vehicle_by_index(index - 1)
+        else:
+            mission_label.text = "Saia da máquina atual antes de escolher outra"
     )
     root.add_child(vehicle_menu)
 
@@ -2412,11 +2415,40 @@ func _nearest_vehicle() -> Node3D:
             nearest = vehicle_node
     return nearest
 
+func _enter_vehicle_by_index(index: int) -> void:
+    var vehicles: Array[Node3D] = [machine, excavator, truck, loader, service_truck, grader, roller, articulated_truck, backhoe]
+    if index < 0 or index >= vehicles.size():
+        return
+    var target := vehicles[index]
+    if target == null:
+        mission_label.text = "MÁQUINA INDISPONÍVEL"
+        return
+    var distance := player.global_position.distance_to(target.global_position)
+    if distance > 6.5:
+        mission_label.text = "APROXIME-SE • Distância até a máquina: %.1f m" % distance
+        return
+    _select_machine(index)
+    var entry_side := -1.0 if target == excavator or target == loader else 1.0
+    var entry_offset := target.global_transform.basis.x * entry_side * 2.8 + target.global_transform.basis.z * 0.65
+    player.global_position = target.global_position + entry_offset + Vector3(0, 0.08, 0)
+    player.rotation.y = target.global_rotation.y + PI * 0.5 * entry_side
+    on_foot = false
+    player.visible = false
+    player.collision_layer = 0
+    player.collision_mask = 0
+    if player_collision != null:
+        player_collision.set_deferred("disabled", true)
+    walk_input = Vector2.ZERO
+    player.velocity = Vector3.ZERO
+    throttle_value = 0.0
+    steering_value = 0.0
+    mission_label.text = "NA MÁQUINA • Dirija e opere os implementos"
+
 func _toggle_vehicle_entry() -> void:
     if on_foot:
         var nearest := _nearest_vehicle()
-        if nearest == null or player.global_position.distance_to(nearest.global_position) > 4.2:
-            mission_label.text = "Aproxime-se de uma máquina para entrar"
+        if nearest == null or player.global_position.distance_to(nearest.global_position) > 6.5:
+            mission_label.text = "APROXIME-SE • Chegue mais perto da máquina para entrar"
             return
         if nearest == machine:
             _select_machine(0)
@@ -2443,15 +2475,23 @@ func _toggle_vehicle_entry() -> void:
         player.rotation.y = nearest.global_rotation.y + (PI * 0.5 * entry_side)
         on_foot = false
         player.visible = false
+        player.collision_layer = 0
+        player.collision_mask = 0
+        if player_collision != null:
+            player_collision.set_deferred("disabled", true)
         walk_input = Vector2.ZERO
         player.velocity = Vector3.ZERO
-        mission_label.text = "CABINE OCUPADA • Dirija e toque novamente para sair"
+        mission_label.text = "NA MÁQUINA • Use os controles de direção e trabalho"
     else:
         var exit_offset := active_machine.global_transform.basis.x * 2.35 + active_machine.global_transform.basis.z * 0.4 + Vector3(0, 0.12, 0)
         player.global_position = active_machine.global_position + exit_offset
         player.rotation.y = active_machine.global_rotation.y
         player.velocity = Vector3.ZERO
         player.visible = true
+        player.collision_layer = 1
+        player.collision_mask = 1
+        if player_collision != null:
+            player_collision.set_deferred("disabled", false)
         on_foot = true
         water_spraying = false
         water_particles.emitting = false
