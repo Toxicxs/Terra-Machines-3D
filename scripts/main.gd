@@ -326,6 +326,35 @@ func _build_perimeter_fences() -> void:
             _make_box("FenceRail", Vector3(-41.0, y, float(z) + 2.5), Vector3(0.12, 0.12, 5.0), fence_mat)
             _make_box("FenceRail", Vector3(41.0, y, float(z) + 2.5), Vector3(0.12, 0.12, 5.0), fence_mat)
 
+    # Bases de concreto, chapas refletivas e travessas diagonais nos postes.
+    var concrete_mat := Color(0.34, 0.35, 0.34)
+    var reflector_mat := Color(0.95, 0.63, 0.12)
+    for x in range(-40, 41, 5):
+        for z_side in [-39.0, 39.0]:
+            _make_box("FenceConcreteFoot", Vector3(float(x), 0.18, z_side),
+                Vector3(0.52, 0.36, 0.52), concrete_mat)
+            _make_box("FencePostCap", Vector3(float(x), 2.06, z_side),
+                Vector3(0.27, 0.12, 0.27), Color(0.16, 0.18, 0.19))
+            if x % 10 == 0:
+                _make_box("FenceReflector", Vector3(float(x), 1.72, z_side + (0.11 if z_side < 0.0 else -0.11)),
+                    Vector3(0.13, 0.24, 0.035), reflector_mat)
+    for z in range(-34, 35, 5):
+        for x_side in [-41.0, 41.0]:
+            _make_box("FenceConcreteFoot", Vector3(x_side, 0.18, float(z)),
+                Vector3(0.52, 0.36, 0.52), concrete_mat)
+            _make_box("FencePostCap", Vector3(x_side, 2.06, float(z)),
+                Vector3(0.27, 0.12, 0.27), Color(0.16, 0.18, 0.19))
+            if z % 10 == 0:
+                _make_box("FenceReflector", Vector3(x_side + (0.11 if x_side < 0.0 else -0.11), 1.72, float(z)),
+                    Vector3(0.035, 0.24, 0.13), reflector_mat)
+    # Contraventamentos discretos para reforçar visualmente os cantos da cerca.
+    for corner_x in [-41.0, 41.0]:
+        for corner_z in [-39.0, 39.0]:
+            brace := _make_box("FenceCornerBrace",
+                Vector3(corner_x * 0.97, 1.0, corner_z * 0.97),
+                Vector3(0.14, 1.25, 0.14), Color(0.22, 0.25, 0.26))
+            brace.rotation_degrees.z = 24.0 if corner_x < 0.0 else -24.0
+
 func _build_vegetation() -> void:
     var tree_positions := [Vector3(-34, 0, -29), Vector3(-36, 0, 27), Vector3(34, 0, -31), Vector3(36, 0, 29), Vector3(-25, 0, 35), Vector3(24, 0, 35)]
     for i in range(tree_positions.size()):
