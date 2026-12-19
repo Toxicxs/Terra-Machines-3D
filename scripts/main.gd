@@ -703,6 +703,7 @@ func _build_grass_field() -> void:
     var grass_material := StandardMaterial3D.new()
     grass_material.albedo_color = Color(0.34, 0.43, 0.19)
     grass_material.roughness = 1.0
+    grass_material.vertex_color_use_as_albedo = true
     grass_material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
     var field := MultiMesh.new()
     field.transform_format = MultiMesh.TRANSFORM_3D
