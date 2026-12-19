@@ -151,6 +151,7 @@ var player_arm_right: Node3D
 var player_leg_left: Node3D
 var player_leg_right: Node3D
 var player_walk_phase := 0.0
+var player_idle_phase := 0.0
 var player_body: Node3D
 var loader_boom: Node3D
 var loader_bucket: Node3D
@@ -425,6 +426,17 @@ func _build_vegetation() -> void:
         bush.material_override = bush_mat
         add_child(bush)
         wind_nodes.append(bush)
+        # Arbustos passam a bloquear a passagem, sem criar colisões na copa.
+        var bush_body := StaticBody3D.new()
+        bush_body.name = "BushCollision_%02d" % i
+        bush_body.position = bush_positions[i]
+        var bush_collision := CollisionShape3D.new()
+        var bush_shape := SphereShape3D.new()
+        bush_shape.radius = 0.62
+        bush_collision.shape = bush_shape
+        bush_collision.position.y = 0.48
+        bush_body.add_child(bush_collision)
+        add_child(bush_body)
     for i in range(18):
         var gx := float(((i * 19) % 67) - 33)
         var gz := float(((i * 13) % 65) - 32)
@@ -1824,14 +1836,16 @@ func _animate_player_rig(delta: float, moving: bool) -> void:
         player_body.rotation.x = -0.035 * stride_strength
         player_body.rotation.z = -stride * 0.018 * stride_strength
     else:
+        player_idle_phase += delta
+        var breathing := sin(player_idle_phase * 1.7)
         player_leg_left.rotation.x = move_toward(player_leg_left.rotation.x, 0.0, delta * 5.5)
         player_leg_right.rotation.x = move_toward(player_leg_right.rotation.x, 0.0, delta * 5.5)
-        player_arm_left.rotation.x = move_toward(player_arm_left.rotation.x, 0.0, delta * 5.5)
-        player_arm_right.rotation.x = move_toward(player_arm_right.rotation.x, 0.0, delta * 5.5)
+        player_arm_left.rotation.x = lerpf(player_arm_left.rotation.x, breathing * 0.018, delta * 3.0)
+        player_arm_right.rotation.x = lerpf(player_arm_right.rotation.x, -breathing * 0.018, delta * 3.0)
         player_arm_left.rotation.z = move_toward(player_arm_left.rotation.z, 0.0, delta * 4.0)
         player_arm_right.rotation.z = move_toward(player_arm_right.rotation.z, 0.0, delta * 4.0)
-        player_body.position.y = move_toward(player_body.position.y, 0.0, delta * 0.28)
-        player_body.rotation.x = move_toward(player_body.rotation.x, 0.0, delta * 0.22)
+        player_body.position.y = lerpf(player_body.position.y, breathing * 0.012, delta * 2.5)
+        player_body.rotation.x = lerpf(player_body.rotation.x, breathing * 0.008, delta * 2.0)
         player_body.rotation.z = move_toward(player_body.rotation.z, 0.0, delta * 0.22)
 
 func _build_extra_vehicle(label: String, pos: Vector3, tint: Color, tanker: bool) -> Node3D:
