@@ -2447,43 +2447,17 @@ func _enter_vehicle_by_index(index: int) -> void:
 func _toggle_vehicle_entry() -> void:
     if on_foot:
         var nearest := _nearest_vehicle()
-        if nearest == null or player.global_position.distance_to(nearest.global_position) > 6.5:
-            mission_label.text = "APROXIME-SE • Chegue mais perto da máquina para entrar"
+        if nearest == null:
+            mission_label.text = "NENHUMA MÁQUINA DISPONÍVEL"
             return
-        if nearest == machine:
-            _select_machine(0)
-        elif nearest == excavator:
-            _select_machine(1)
-        elif nearest == truck:
-            _select_machine(2)
-        elif nearest == loader:
-            _select_machine(3)
-        elif nearest == service_truck:
-            _select_machine(4)
-        elif nearest == grader:
-            _select_machine(5)
-        elif nearest == roller:
-            _select_machine(6)
-        elif nearest == articulated_truck:
-            _select_machine(7)
-        elif nearest == backhoe:
-            _select_machine(8)
-        var entry_side := -1.0 if nearest == excavator or nearest == loader else 1.0
-        # Mantém o operador fora do volume físico da máquina antes de ocultá-lo na cabine.
-        var entry_offset := nearest.global_transform.basis.x * entry_side * 2.35 + nearest.global_transform.basis.z * 0.45
-        player.global_position = nearest.global_position + entry_offset + Vector3(0, 0.08, 0)
-        player.rotation.y = nearest.global_rotation.y + (PI * 0.5 * entry_side)
-        on_foot = false
-        player.visible = false
-        player.collision_layer = 0
-        player.collision_mask = 0
-        if player_collision != null:
-            player_collision.set_deferred("disabled", true)
-        walk_input = Vector2.ZERO
-        player.velocity = Vector3.ZERO
-        mission_label.text = "NA MÁQUINA • Use os controles de direção e trabalho"
+        var vehicles: Array[Node3D] = [machine, excavator, truck, loader, service_truck, grader, roller, articulated_truck, backhoe]
+        var nearest_index := vehicles.find(nearest)
+        _enter_vehicle_by_index(nearest_index)
     else:
-        var exit_offset := active_machine.global_transform.basis.x * 2.35 + active_machine.global_transform.basis.z * 0.4 + Vector3(0, 0.12, 0)
+        if active_machine == null:
+            mission_label.text = "NENHUMA MÁQUINA ATIVA"
+            return
+        var exit_offset := active_machine.global_transform.basis.x * 3.0 + active_machine.global_transform.basis.z * 0.8 + Vector3(0, 0.12, 0)
         player.global_position = active_machine.global_position + exit_offset
         player.rotation.y = active_machine.global_rotation.y
         player.velocity = Vector3.ZERO
@@ -2502,7 +2476,7 @@ func _toggle_vehicle_entry() -> void:
         steering_value = 0.0
         smoothed_aux_drive = 0.0
         smoothed_aux_turn = 0.0
-        mission_label.text = "VOCÊ SAIU DO VEÍCULO • Explore o canteiro a pé"
+        mission_label.text = "A PÉ • Explore o canteiro e aproxime-se de outra máquina"
 
 func _animate_dozer_blade(input_axis: float, drive: float, delta: float) -> void:
     if dozer_blade_pivot == null:
