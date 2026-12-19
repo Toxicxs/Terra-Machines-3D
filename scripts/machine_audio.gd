@@ -17,6 +17,8 @@ var scoop_envelope := 0.0
 var dump_envelope := 0.0
 var load_envelope := 0.0
 var hydraulic_envelope := 0.0
+var horn_envelope := 0.0
+var horn_phase := 0.0
 var start_envelope := 0.0
 var stop_envelope := 0.0
 var previous_engine_on := false
@@ -74,6 +76,9 @@ func play_load() -> void:
 func play_hydraulic() -> void:
     hydraulic_envelope = maxf(hydraulic_envelope, 0.72)
 
+func set_horn(pressed: bool) -> void:
+    horn_envelope = 0.72 if pressed else 0.0
+
 func _process(delta: float) -> void:
     if playback == null:
         return
@@ -124,6 +129,10 @@ func _process(delta: float) -> void:
             combustion = engine_sample
             turbo_phase = fposmod(turbo_phase + TAU * turbo_frequency / generator.mix_rate, TAU)
         var transient := 0.0
+        if horn_envelope > 0.001:
+            var horn_tone := sin(horn_phase) * 0.58 + sin(horn_phase * 1.26 + 0.2) * 0.42
+            transient += horn_tone * horn_envelope * 0.19
+            horn_phase = fposmod(horn_phase + TAU * 392.0 / generator.mix_rate, TAU)
         if start_envelope > 0.001:
             var start_sweep := sin(t * (72.0 + (1.0 - start_envelope) * 210.0))
             transient += (start_sweep * 0.62 + rng.randf_range(-1.0, 1.0) * 0.38) * start_envelope * 0.16
