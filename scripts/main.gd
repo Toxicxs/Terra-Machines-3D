@@ -342,7 +342,7 @@ func _build_outer_world() -> void:
         var block_x := 325.0 + float(i / 2) * 14.0
         var block_z := 245.0 if side_x < 0.0 else 325.0
         var height := 5.0 + float(i % 4) * 1.8
-        var facade := [Color(0.72,0.55,0.37), Color(0.62,0.67,0.65), Color(0.76,0.68,0.51), Color(0.48,0.57,0.62)][i % 4]
+        var facade: Color = [Color(0.72,0.55,0.37), Color(0.62,0.67,0.65), Color(0.76,0.68,0.51), Color(0.48,0.57,0.62)][i % 4]
         _make_box("TownBuilding", Vector3(block_x, height * 0.5, block_z), Vector3(10.5, height, 12.0), facade)
         _make_box("TownRoof", Vector3(block_x, height + 0.12, block_z), Vector3(11.0, 0.25, 12.5), Color(0.25,0.29,0.31))
         _make_box("TownShopWindow", Vector3(block_x, 1.45, block_z + (0.0 if side_x < 0.0 else -6.08)), Vector3(3.2, 1.5, 0.12), Color(0.16,0.37,0.48))
@@ -363,7 +363,7 @@ func _build_outer_world() -> void:
         for col in range(7):
             var px := 330.0 + float(col) * 18.0
             var pz := -360.0 + float(row) * 22.0
-            var tint := [Color(0.18,0.35,0.42), Color(0.65,0.31,0.18), Color(0.35,0.43,0.27)][(row + col) % 3]
+            var tint: Color = [Color(0.18,0.35,0.42), Color(0.65,0.31,0.18), Color(0.35,0.43,0.27)][(row + col) % 3]
             _make_box("FreightContainer", Vector3(px, 1.45, pz), Vector3(15.5,2.9,7.2), tint)
             for rib in range(7):
                 _make_box("FreightContainerRib", Vector3(px - 6.5 + float(rib) * 2.0, 1.45, pz - 3.66), Vector3(0.09,2.5,0.08), Color(0.65,0.66,0.62))
