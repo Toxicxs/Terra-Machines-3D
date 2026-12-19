@@ -55,6 +55,59 @@ class VirtualJoystick extends Control:
         draw_arc(center + knob, 28.0, 0.0, TAU, 32, Color.WHITE, 2.0)
 
 
+class WorldMapView extends Control:
+    var player_position := Vector3.ZERO
+    var vehicle_positions: Array[Vector3] = []
+    const WORLD_EXTENT := 600.0
+
+    func _point(world: Vector2) -> Vector2:
+        var usable := size - Vector2(28.0, 28.0)
+        var scale := minf(usable.x, usable.y) / (WORLD_EXTENT * 2.0)
+        return size * 0.5 + Vector2(world.x, world.y) * scale
+
+    func _draw() -> void:
+        draw_rect(Rect2(Vector2.ZERO, size), Color(0.055, 0.085, 0.105, 0.98), true)
+        var usable := size - Vector2(28.0, 28.0)
+        var scale := minf(usable.x, usable.y) / (WORLD_EXTENT * 2.0)
+        var center := size * 0.5
+        for grid in range(-500, 501, 100):
+            var x := center.x + float(grid) * scale
+            var y := center.y + float(grid) * scale
+            draw_line(Vector2(x, 14), Vector2(x, size.y - 14), Color(0.24, 0.31, 0.33, 0.42), 1.0)
+            draw_line(Vector2(14, y), Vector2(size.x - 14, y), Color(0.24, 0.31, 0.33, 0.42), 1.0)
+        var roads: Array = [
+            [Vector2(0, 8), Vector2(0, -112)], [Vector2(0, -112), Vector2(112, -178)],
+            [Vector2(0, 8), Vector2(112, 118)], [Vector2(112, 118), Vector2(178, 178)],
+            [Vector2(0, 8), Vector2(-118, 118)], [Vector2(-118, 118), Vector2(-180, 178)],
+            [Vector2(0, -112), Vector2(-118, -178)], [Vector2(-118, -178), Vector2(-178, -178)],
+            [Vector2(178, 178), Vector2(350, 290)], [Vector2(-180, 178), Vector2(-350, 290)],
+            [Vector2(112, -178), Vector2(350, -300)], [Vector2(-178, -178), Vector2(-350, -285)],
+            [Vector2(-350, -285), Vector2(-390, -80)], [Vector2(350, -300), Vector2(390, -80)],
+            [Vector2(350, 290), Vector2(390, 80)], [Vector2(-350, 290), Vector2(-390, 80)],
+            [Vector2(-390, -80), Vector2(-390, 80)], [Vector2(390, -80), Vector2(390, 80)]
+        ]
+        for road in roads:
+            draw_line(_point(road[0]), _point(road[1]), Color(0.38, 0.29, 0.20), maxf(2.0, 11.0 * scale))
+            draw_line(_point(road[0]), _point(road[1]), Color(0.62, 0.49, 0.32, 0.7), maxf(1.0, 2.0 * scale))
+        var font := get_theme_default_font()
+        var labels: Array = [
+            [Vector2(0, 0), "BASE PRINCIPAL"], [Vector2(145, -155), "PEDREIRA"],
+            [Vector2(164, 145), "PÁTIO LOGÍSTICO"], [Vector2(-150, 150), "OBRA"],
+            [Vector2(365, 285), "CIDADE"], [Vector2(390, -325), "TERMINAL"],
+            [Vector2(-370, 315), "FAZENDA"], [Vector2(-365, -315), "PONTE / RIO"],
+            [Vector2(-395, -110), "MINA" ]
+        ]
+        for entry in labels:
+            var p := _point(entry[0])
+            draw_circle(p, 5.0, Color(0.96, 0.66, 0.19))
+            draw_string(font, p + Vector2(8, -7), entry[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.91, 0.94, 0.92))
+        for vehicle_position in vehicle_positions:
+            draw_circle(_point(Vector2(vehicle_position.x, vehicle_position.z)), 3.5, Color(0.28, 0.78, 0.88))
+        var player_point := _point(Vector2(player_position.x, player_position.z))
+        draw_circle(player_point, 7.0, Color(0.30, 0.95, 0.55))
+        draw_arc(player_point, 10.0, 0.0, TAU, 24, Color.WHITE, 1.5)
+        draw_string(font, Vector2(18, size.y - 16), "● VOCÊ     ● MÁQUINAS     ● LOCAIS DE TRABALHO", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.82, 0.88, 0.88))
+
 const VehicleScript = preload("res://scripts/vehicle.gd")
 const ExcavatorScript = preload("res://scripts/excavator.gd")
 const TruckScript = preload("res://scripts/dump_truck.gd")
@@ -184,6 +237,9 @@ var contract_progress := 0
 var contract_targets: Array[int] = [20, 50, 90]
 var contract_bonuses: Array[int] = [250, 500, 900]
 var save_status_label: Label
+var world_map_overlay: ColorRect
+var world_map_view: WorldMapView
+var world_map_clock := 0.0
 
 func _ready() -> void:
     _build_world()
@@ -2687,6 +2743,21 @@ func _build_hud() -> void:
     root.add_child(settings_button)
     _build_settings_panel(root)
 
+    var map_button := Button.new()
+    map_button.text = "MAPA"
+    map_button.anchor_left = 1.0
+    map_button.anchor_top = 0.0
+    map_button.anchor_right = 1.0
+    map_button.anchor_bottom = 0.0
+    map_button.offset_left = -270
+    map_button.offset_top = 92
+    map_button.offset_right = -150
+    map_button.offset_bottom = 132
+    map_button.custom_minimum_size = Vector2(120, 40)
+    map_button.pressed.connect(_toggle_world_map)
+    _style_hud_button(map_button)
+    root.add_child(map_button)
+
     var joystick := VirtualJoystick.new()
     joystick.name = "MoveJoystick"
     joystick.anchor_left = 0.0
@@ -2789,6 +2860,75 @@ func _build_hud() -> void:
     _add_task_button(retro_tasks_hud, "PÁ: DESCARREGAR", _loader_dump)
     _add_task_button(retro_tasks_hud, "DESCARREGAR NO CAMINHÃO", _unload_material)
     _build_main_menu(root)
+    _build_world_map(root)
+
+func _build_world_map(root: Control) -> void:
+    world_map_overlay = ColorRect.new()
+    world_map_overlay.name = "WorldMapOverlay"
+    world_map_overlay.color = Color(0.015, 0.025, 0.035, 0.92)
+    world_map_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    world_map_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+    world_map_overlay.visible = false
+    root.add_child(world_map_overlay)
+    var panel := PanelContainer.new()
+    panel.anchor_left = 0.06
+    panel.anchor_top = 0.08
+    panel.anchor_right = 0.94
+    panel.anchor_bottom = 0.92
+    panel.add_theme_stylebox_override("panel", _hud_panel_style())
+    world_map_overlay.add_child(panel)
+    var layout := VBoxContainer.new()
+    layout.add_theme_constant_override("separation", 8)
+    panel.add_child(layout)
+    var header := HBoxContainer.new()
+    layout.add_child(header)
+    var title := Label.new()
+    title.text = "MAPA DO MUNDO • 1,2 KM × 1,2 KM"
+    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    title.add_theme_font_size_override("font_size", 17)
+    title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.24))
+    header.add_child(title)
+    var close_button := Button.new()
+    close_button.text = "FECHAR"
+    close_button.custom_minimum_size = Vector2(94, 42)
+    close_button.pressed.connect(_toggle_world_map)
+    _style_hud_button(close_button)
+    header.add_child(close_button)
+    world_map_view = WorldMapView.new()
+    world_map_view.name = "WorldMapDrawing"
+    world_map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    world_map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    world_map_view.custom_minimum_size = Vector2(260, 280)
+    layout.add_child(world_map_view)
+
+func _toggle_world_map() -> void:
+    if world_map_overlay == null:
+        return
+    world_map_overlay.visible = not world_map_overlay.visible
+    if world_map_overlay.visible:
+        _update_world_map(0.0)
+        if settings_panel != null:
+            settings_panel.visible = false
+        if main_menu_overlay != null and main_menu_overlay.visible:
+            world_map_overlay.visible = false
+
+func _update_world_map(delta: float) -> void:
+    if world_map_view == null or not world_map_overlay.visible:
+        return
+    world_map_clock += delta
+    if world_map_clock < 0.25 and delta > 0.0:
+        return
+    world_map_clock = 0.0
+    if on_foot and player != null:
+        world_map_view.player_position = player.global_position
+    elif active_machine != null:
+        world_map_view.player_position = active_machine.global_position
+    world_map_view.vehicle_positions.clear()
+    var fleet: Array[Node3D] = [machine, excavator, truck, loader, service_truck, grader, roller, articulated_truck, backhoe]
+    for vehicle_node in fleet:
+        if vehicle_node != null and vehicle_node != active_machine:
+            world_map_view.vehicle_positions.append(vehicle_node.global_position)
+    world_map_view.queue_redraw()
 
 func _save_game(show_feedback: bool = true) -> void:
     var config := ConfigFile.new()
@@ -3353,6 +3493,7 @@ func _process(delta: float) -> void:
     _update_contextual_hud()
     _update_climate(delta)
     _update_weather(delta)
+    _update_world_map(delta)
     if vehicle_transitioning:
         _update_camera(delta)
         return
