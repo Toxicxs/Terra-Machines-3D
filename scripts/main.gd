@@ -1812,6 +1812,7 @@ func _build_hud() -> void:
     for vehicle_name in ["A PÉ", "TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO BASCULANTE", "PÁ-CARREGADEIRA", "CAMINHÃO-PIPA", "MOTONIVELADORA", "ROLO COMPACTADOR", "CAMINHÃO ARTICULADO", "RETROESCAVADEIRA"]:
         vehicle_menu.add_item(vehicle_name)
     vehicle_menu.select(0)
+    _style_hud_button(vehicle_menu)
     vehicle_menu.item_selected.connect(func(index: int):
         if index == 0:
             if not on_foot:
@@ -1836,6 +1837,7 @@ func _build_hud() -> void:
     enter_button.offset_bottom = 176
     enter_button.custom_minimum_size = Vector2(156, 44)
     enter_button.pressed.connect(_toggle_vehicle_entry)
+    _style_hud_button(enter_button)
     root.add_child(enter_button)
 
     var view_button := Button.new()
@@ -1850,6 +1852,7 @@ func _build_hud() -> void:
     view_button.offset_bottom = 222
     view_button.custom_minimum_size = Vector2(156, 42)
     view_button.pressed.connect(_toggle_camera_view)
+    _style_hud_button(view_button)
     root.add_child(view_button)
 
     var settings_button := Button.new()
@@ -1864,6 +1867,7 @@ func _build_hud() -> void:
     settings_button.offset_bottom = 132
     settings_button.custom_minimum_size = Vector2(124, 40)
     settings_button.pressed.connect(_toggle_settings)
+    _style_hud_button(settings_button)
     root.add_child(settings_button)
     _build_settings_panel(root)
 
