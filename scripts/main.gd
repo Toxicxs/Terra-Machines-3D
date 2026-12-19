@@ -800,7 +800,6 @@ func _build_ground_surface_details() -> void:
         rock_mat.roughness = 1.0
         rock_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
         rock.material_override = rock_mat
-        add_child(rock)
 
 func _build_terrain_details() -> void:
     var mound_positions := [
