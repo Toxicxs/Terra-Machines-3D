@@ -172,6 +172,10 @@ var vehicle_fuel: Dictionary = {}
 var vehicle_condition: Dictionary = {}
 var credits := 500
 var mission_deliveries := 0
+var fleet_wheels: Array[MeshInstance3D] = []
+var fleet_wheel_home_y: Dictionary = {}
+var fleet_wheel_clock := 0.0
+var grader_grade_timer := 0.0
 
 func _ready() -> void:
     _build_world()
@@ -1299,6 +1303,8 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
                 rubber.albedo_color = Color(0.045, 0.05, 0.05)
                 wheel.material_override = rubber
                 vehicle.add_child(wheel)
+                fleet_wheels.append(wheel)
+                fleet_wheel_home_y[wheel.get_instance_id()] = wheel.position.y
     elif kind == 1:
         _vehicle_part(vehicle, Vector3(0, 0.85, 0), Vector3(2.15, 0.75, 3.5), yellow)
         _vehicle_part(vehicle, Vector3(0, 1.55, -1.0), Vector3(1.55, 1.15, 1.45), dark)
@@ -1329,6 +1335,8 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
             rear_wheel.rotation_degrees.z = 90
             rear_wheel.material_override = steel
             vehicle.add_child(rear_wheel)
+            fleet_wheels.append(rear_wheel)
+            fleet_wheel_home_y[rear_wheel.get_instance_id()] = rear_wheel.position.y
     else:
         _vehicle_part(vehicle, Vector3(0, 1.05, 0.35), Vector3(2.7, 1.0, 4.3), Color(0.72, 0.28, 0.12))
         _vehicle_part(vehicle, Vector3(0, 2.0, -1.15), Vector3(1.9, 1.45, 1.7), dark)
@@ -1348,6 +1356,8 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
                 rubber.albedo_color = Color(0.045, 0.05, 0.05)
                 wheel.material_override = rubber
                 vehicle.add_child(wheel)
+                fleet_wheels.append(wheel)
+                fleet_wheel_home_y[wheel.get_instance_id()] = wheel.position.y
     return vehicle
 
 
@@ -2590,6 +2600,44 @@ func _animate_grader_and_roller(delta: float, drive: float) -> void:
             _leave_compaction_mark()
     else:
         roller_compaction_timer = 0.0
+    if active_machine == grader and grader_blade != null and grader_blade.rotation.x > 0.12 and absf(drive) > 0.12:
+        grader_grade_timer += delta
+        if grader_grade_timer >= 0.38:
+            grader_grade_timer = 0.0
+            _leave_grader_grade_mark()
+    else:
+        grader_grade_timer = 0.0
+    fleet_wheel_clock += delta
+    for index in range(fleet_wheels.size()):
+        var wheel := fleet_wheels[index]
+        if not is_instance_valid(wheel):
+            continue
+        if wheel.get_parent() == grader or wheel.get_parent() == roller or wheel.get_parent() == articulated_truck:
+            if absf(drive) > 0.025 and active_machine == wheel.get_parent():
+                wheel.rotate_object_local(Vector3.RIGHT, -drive * delta * 4.2)
+                var home_y := float(fleet_wheel_home_y.get(wheel.get_instance_id(), wheel.position.y))
+                wheel.position.y = home_y + sin(fleet_wheel_clock * 13.0 + float(index)) * 0.018
+            else:
+                wheel.position.y = move_toward(wheel.position.y, float(fleet_wheel_home_y.get(wheel.get_instance_id(), wheel.position.y)), delta * 0.08)
+
+func _leave_grader_grade_mark() -> void:
+    if grader == null:
+        return
+    var mark := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = Vector3(2.8, 0.012, 1.25)
+    mark.mesh = mesh
+    mark.global_position = grader.global_position + grader.global_transform.basis.z * 1.9 + Vector3(0, 0.009, 0)
+    mark.global_rotation.y = grader.global_rotation.y
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color(0.39, 0.30, 0.21, 0.94)
+    mat.roughness = 1.0
+    mark.material_override = mat
+    add_child(mark)
+    track_marks.append(mark)
+    while track_marks.size() > 160:
+        var oldest: Node3D = track_marks.pop_front()
+        oldest.queue_free()
 
 func _leave_compaction_mark() -> void:
     if roller == null:
