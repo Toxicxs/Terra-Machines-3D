@@ -1918,14 +1918,14 @@ func _build_player() -> void:
     player_body.add_child(player_leg_right)
     _make_limb(player_leg_right, "RightTrouserLeg", 0.76, 0.145, Color(0.105, 0.16, 0.21))
     for side in [-1.0, 1.0]:
-        var leg_pivot: Node3D = player_leg_left if side < 0.0 else player_leg_right
+        var boot_leg_pivot: Node3D = player_leg_left if side < 0.0 else player_leg_right
         var boot := MeshInstance3D.new()
         var boot_mesh := BoxMesh.new()
         boot_mesh.size = Vector3(0.27, 0.17, 0.38)
         boot.mesh = boot_mesh
         boot.position = Vector3(0, -0.67, -0.07)
         boot.material_override = boot_mat
-        leg_pivot.add_child(boot)
+        boot_leg_pivot.add_child(boot)
 
     player_arm_left = Node3D.new()
     player_arm_left.position = Vector3(-0.39, 1.50, 0)
@@ -1971,17 +1971,17 @@ func _build_player() -> void:
         knee_mesh.height = 0.19
         knee_pad.mesh = knee_mesh
         knee_pad.scale = Vector3(1.0, 0.72, 0.55)
-        var leg_pivot: Node3D = player_leg_left if side < 0.0 else player_leg_right
+        var detail_leg_pivot: Node3D = player_leg_left if side < 0.0 else player_leg_right
         knee_pad.position = Vector3(0, -0.34, -0.12)
         knee_pad.material_override = dark_fabric
-        leg_pivot.add_child(knee_pad)
+        detail_leg_pivot.add_child(knee_pad)
         var trouser_band := MeshInstance3D.new()
         var band_shape := BoxMesh.new()
         band_shape.size = Vector3(0.25, 0.045, 0.035)
         trouser_band.mesh = band_shape
         trouser_band.position = Vector3(0, -0.49, -0.13)
         trouser_band.material_override = reflective
-        leg_pivot.add_child(trouser_band)
+        detail_leg_pivot.add_child(trouser_band)
         # Solas robustas e biqueiras dos calçados.
         var sole := MeshInstance3D.new()
         var sole_mesh := BoxMesh.new()
@@ -1989,7 +1989,7 @@ func _build_player() -> void:
         sole.mesh = sole_mesh
         sole.position = Vector3(0, -0.74, -0.07)
         sole.material_override = dark_fabric
-        leg_pivot.add_child(sole)
+        detail_leg_pivot.add_child(sole)
         var toe_cap := MeshInstance3D.new()
         var toe_mesh := SphereMesh.new()
         toe_mesh.radius = 0.12
@@ -1998,7 +1998,7 @@ func _build_player() -> void:
         toe_cap.scale = Vector3(1.12, 0.72, 0.72)
         toe_cap.position = Vector3(0, -0.64, -0.22)
         toe_cap.material_override = boot_mat
-        leg_pivot.add_child(toe_cap)
+        detail_leg_pivot.add_child(toe_cap)
         # Reforço de cotovelo e faixa de identificação no ombro.
         var shoulder_patch := MeshInstance3D.new()
         var patch_mesh := BoxMesh.new()
