@@ -291,7 +291,7 @@ func _build_world() -> void:
         _make_box("WorkshopWindowSill", Vector3(side * 8.0, 2.34, -30.18), Vector3(4.2, 0.12, 0.18), Color(0.82, 0.86, 0.82))
     _make_box("WorkshopRoofTrim", Vector3(0, 5.08, -24), Vector3(24.5, 0.18, 12.5), Color(0.91, 0.59, 0.12))
     _make_box("FuelTank", Vector3(-17, 1.8, -8), Vector3(4, 3.6, 4), Color(0.85,0.55,0.12))
-    material_pile = _make_box("MaterialPile", Vector3(16, 1.2, 14), Vector3(12, 2.4, 9), Color(0.48,0.36,0.23))
+    material_pile = _build_material_pile()
     _make_box("DeliveryPad", Vector3(-14, 0.03, -17), Vector3(12, 0.08, 10), Color(0.72, 0.58, 0.2))
     _make_box("DeliveryMarker", Vector3(-14, 0.12, -17), Vector3(0.35, 0.12, 8), Color(0.95, 0.82, 0.25))
     for i in range(8):
@@ -2605,6 +2605,25 @@ func _scoop_material() -> void:
         mission_label.text = "MATERIAL RECOLHIDO • Pilha restante: %d/20" % pile_remaining
     else:
         mission_label.text = "Abaixe a lança e feche a caçamba para recolher"
+
+func _build_material_pile() -> MeshInstance3D:
+    var pile := MeshInstance3D.new()
+    pile.name = "MaterialPile"
+    var mound := SphereMesh.new()
+    mound.radius = 1.0
+    mound.height = 2.0
+    mound.radial_segments = 16
+    mound.rings = 8
+    pile.mesh = mound
+    pile.position = Vector3(16.0, 1.2, 14.0)
+    pile.scale = Vector3(6.0, 1.2, 4.5)
+    var soil_material := StandardMaterial3D.new()
+    soil_material.albedo_color = Color(0.48, 0.36, 0.23)
+    soil_material.roughness = 1.0
+    soil_material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+    pile.material_override = soil_material
+    add_child(pile)
+    return pile
 
 func _update_material_pile_visual() -> void:
     if material_pile == null:
