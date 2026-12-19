@@ -191,6 +191,7 @@ func _ready() -> void:
     _build_weather_effects()
     _build_vehicle()
     _build_equipment()
+    _build_visual_depth_pass()
     _load_game()
     _build_exhaust_effects()
     _build_fleet_lighting()
@@ -947,6 +948,157 @@ func _update_fleet_lighting(delta: float, steering: float) -> void:
             var active_side := (steering < -0.12 and i == 0) or (steering > 0.12 and i == 1)
             indicators[i].emission_energy_multiplier = 1.7 if active_side and blink else 0.0
             indicators[i].albedo_color = Color(1.0, 0.48, 0.035) if active_side and blink else Color(0.24, 0.15, 0.055)
+
+func _build_visual_depth_pass() -> void:
+    # Rodas deixam de parecer cilindros lisos: banda de rodagem, aro, cubo e parafusos.
+    var wheel_nodes: Array[MeshInstance3D] = []
+    var seen: Dictionary = {}
+    for wheel in fleet_wheels:
+        if is_instance_valid(wheel) and not seen.has(wheel.get_instance_id()):
+            seen[wheel.get_instance_id()] = true
+            wheel_nodes.append(wheel)
+    if truck != null:
+        for wheel in truck.wheel_nodes:
+            if is_instance_valid(wheel) and not seen.has(wheel.get_instance_id()):
+                seen[wheel.get_instance_id()] = true
+                wheel_nodes.append(wheel)
+    for wheel in wheel_nodes:
+        _add_tire_visual_detail(wheel)
+
+    # Pequenos elementos de manutenção e identificação no canteiro.
+    _build_visual_site_props()
+
+
+func _add_tire_visual_detail(wheel: MeshInstance3D) -> void:
+    if wheel.mesh == null or not (wheel.mesh is CylinderMesh):
+        return
+    var tire_mesh := wheel.mesh as CylinderMesh
+    var radius := maxf(tire_mesh.top_radius, tire_mesh.bottom_radius)
+    if radius < 0.30:
+        return
+    var sidewall_mat := StandardMaterial3D.new()
+    sidewall_mat.albedo_color = Color(0.035, 0.042, 0.045)
+    sidewall_mat.roughness = 0.98
+    var rubber_tread := StandardMaterial3D.new()
+    rubber_tread.albedo_color = Color(0.055, 0.063, 0.065)
+    rubber_tread.roughness = 0.94
+    var rim_mat := StandardMaterial3D.new()
+    rim_mat.albedo_color = Color(0.43, 0.47, 0.49)
+    rim_mat.metallic = 0.72
+    rim_mat.roughness = 0.34
+    var hub_mat := StandardMaterial3D.new()
+    hub_mat.albedo_color = Color(0.18, 0.21, 0.23)
+    hub_mat.metallic = 0.62
+    hub_mat.roughness = 0.42
+    var bolt_mat := StandardMaterial3D.new()
+    bolt_mat.albedo_color = Color(0.72, 0.75, 0.76)
+    bolt_mat.metallic = 0.82
+    bolt_mat.roughness = 0.28
+
+    # Ombro lateral e aro central ficam alinhados ao eixo original da roda.
+    var side_ring := MeshInstance3D.new()
+    var ring_mesh := TorusMesh.new()
+    ring_mesh.inner_radius = radius * 0.53
+    ring_mesh.outer_radius = radius * 0.60
+    side_ring.mesh = ring_mesh
+    side_ring.position.y = tire_mesh.height * 0.52
+    side_ring.material_override = rim_mat
+    wheel.add_child(side_ring)
+
+    var rim_face := MeshInstance3D.new()
+    var rim_face_mesh := CylinderMesh.new()
+    rim_face_mesh.top_radius = radius * 0.48
+    rim_face_mesh.bottom_radius = radius * 0.48
+    rim_face_mesh.height = 0.045
+    rim_face.mesh = rim_face_mesh
+    rim_face.position.y = tire_mesh.height * 0.54
+    rim_face.material_override = rim_mat
+    wheel.add_child(rim_face)
+
+    var hub := MeshInstance3D.new()
+    var hub_mesh := CylinderMesh.new()
+    hub_mesh.top_radius = radius * 0.22
+    hub_mesh.bottom_radius = radius * 0.22
+    hub_mesh.height = 0.075
+    hub.mesh = hub_mesh
+    hub.position.y = tire_mesh.height * 0.64
+    hub.material_override = hub_mat
+    wheel.add_child(hub)
+
+    # Dezesseis blocos baixos formam sulcos visíveis sem pesar muito no Android.
+    for tread_index in range(16):
+        var angle := TAU * float(tread_index) / 16.0
+        var tread := MeshInstance3D.new()
+        var tread_mesh := BoxMesh.new()
+        tread_mesh.size = Vector3(radius * 0.34, tire_mesh.height * 0.82, 0.075)
+        tread.mesh = tread_mesh
+        tread.position = Vector3(cos(angle) * radius * 0.91, 0.0, sin(angle) * radius * 0.91)
+        tread.rotation.y = -angle
+        tread.material_override = rubber_tread
+        wheel.add_child(tread)
+
+    for bolt_index in range(6):
+        var bolt_angle := TAU * float(bolt_index) / 6.0
+        var bolt := MeshInstance3D.new()
+        var bolt_mesh := SphereMesh.new()
+        bolt_mesh.radius = maxf(0.018, radius * 0.045)
+        bolt_mesh.height = bolt_mesh.radius * 2.0
+        bolt.mesh = bolt_mesh
+        bolt.position = Vector3(cos(bolt_angle) * radius * 0.34,
+            tire_mesh.height * 0.72,
+            sin(bolt_angle) * radius * 0.34)
+        bolt.material_override = bolt_mat
+        wheel.add_child(bolt)
+
+
+func _build_visual_site_props() -> void:
+    # Pilhas de pneus, paletes e peças de reposição dão escala à oficina.
+    var rubber := StandardMaterial3D.new()
+    rubber.albedo_color = Color(0.045, 0.052, 0.055)
+    rubber.roughness = 0.98
+    var steel := StandardMaterial3D.new()
+    steel.albedo_color = Color(0.34, 0.39, 0.41)
+    steel.metallic = 0.58
+    steel.roughness = 0.62
+    var wood := StandardMaterial3D.new()
+    wood.albedo_color = Color(0.39, 0.25, 0.13)
+    wood.roughness = 0.96
+    for stack_index in range(2):
+        var stack_x := -13.0 + float(stack_index) * 4.0
+        for tire_index in range(3):
+            var spare := MeshInstance3D.new()
+            var spare_mesh := TorusMesh.new()
+            spare_mesh.inner_radius = 0.34
+            spare_mesh.outer_radius = 0.52
+            spare.mesh = spare_mesh
+            spare.position = Vector3(stack_x, 0.54 + float(tire_index) * 0.18, -25.0)
+            spare.rotation_degrees.x = 90.0
+            spare.material_override = rubber
+            add_child(spare)
+    for pallet_index in range(3):
+        var px := 12.0 + float(pallet_index % 2) * 2.0
+        var pz := -27.0 + float(pallet_index / 2) * 2.0
+        _make_box("WorkshopPalletBase", Vector3(px, 0.12, pz),
+            Vector3(1.5, 0.18, 1.1), Color(0.39, 0.25, 0.13))
+        for slat_index in range(4):
+            _make_box("WorkshopPalletSlat",
+                Vector3(px - 0.58 + float(slat_index) * 0.38, 0.24, pz),
+                Vector3(0.12, 0.08, 1.0), Color(0.55, 0.37, 0.20))
+    # Bobinas metálicas e caixas de ferramentas junto à parede lateral.
+    for prop_index in range(3):
+        var coil := MeshInstance3D.new()
+        var coil_mesh := TorusMesh.new()
+        coil_mesh.inner_radius = 0.22
+        coil_mesh.outer_radius = 0.34
+        coil.mesh = coil_mesh
+        coil.position = Vector3(15.0 + float(prop_index) * 1.35, 0.38, -22.0)
+        coil.rotation_degrees.x = 90.0
+        coil.material_override = steel
+        add_child(coil)
+        _make_box("WorkshopToolChest",
+            Vector3(20.0 + float(prop_index) * 1.15, 0.48, -25.0),
+            Vector3(0.9, 0.85, 0.72), Color(0.16, 0.25, 0.29))
+
 
 func _build_vehicle() -> void:
     machine = VehicleScript.new()
