@@ -132,6 +132,12 @@ var excavation_marks: Array[MeshInstance3D] = []
 var pile_scoop_marks: Array[MeshInstance3D] = []
 var player: CharacterBody3D
 var player_collision: CollisionShape3D
+var hud_drive_panel: PanelContainer
+var hud_work_panel: PanelContainer
+var hud_task_panel: HBoxContainer
+var hud_retro_tasks: HBoxContainer
+var hud_task_buttons: Dictionary = {}
+var hud_action_buttons: Dictionary = {}
 var on_foot := true
 var walk_input := Vector2.ZERO
 var movement_joystick: Control
@@ -1915,6 +1921,7 @@ func _build_hud() -> void:
     movement_joystick = joystick
 
     var drive_panel := PanelContainer.new()
+    hud_drive_panel = drive_panel
     drive_panel.anchor_left = 1.0
     drive_panel.anchor_top = 1.0
     drive_panel.anchor_right = 1.0
@@ -1936,21 +1943,27 @@ func _build_hud() -> void:
     _add_hud_action(drive_grid, "VIRAR ▶", "steer_right")
 
     var work_panel := PanelContainer.new()
+    hud_work_panel = work_panel
     work_panel.anchor_left = 1.0
     work_panel.anchor_top = 0.0
     work_panel.anchor_right = 1.0
     work_panel.anchor_bottom = 0.0
     work_panel.offset_left = -190
-    work_panel.offset_top = 18
+    work_panel.offset_top = 190
     work_panel.offset_right = -18
-    work_panel.offset_bottom = 168
+    work_panel.offset_bottom = -190
+    work_panel.anchor_bottom = 1.0
     work_panel.add_theme_stylebox_override("panel", _hud_panel_style())
     root.add_child(work_panel)
+    var work_scroll := ScrollContainer.new()
+    work_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    work_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    work_panel.add_child(work_scroll)
     var work_grid := GridContainer.new()
     work_grid.columns = 2
     work_grid.add_theme_constant_override("h_separation", 6)
     work_grid.add_theme_constant_override("v_separation", 6)
-    work_panel.add_child(work_grid)
+    work_scroll.add_child(work_grid)
     _add_hud_action(work_grid, "BRAÇO ▲", "arm_raise")
     _add_hud_action(work_grid, "BRAÇO ▼", "arm_lower")
     _add_hud_action(work_grid, "CAÇAMBA +", "bucket_curl")
@@ -1965,6 +1978,7 @@ func _build_hud() -> void:
     _add_hud_action(work_grid, "RETRO ABRIR", "backhoe_open")
 
     var task_panel := HBoxContainer.new()
+    hud_task_panel = task_panel
     task_panel.anchor_left = 0.5
     task_panel.anchor_top = 1.0
     task_panel.anchor_right = 0.5
@@ -1981,6 +1995,7 @@ func _build_hud() -> void:
     _add_task_button(task_panel, "ÁGUA", _toggle_water_spray)
 
     var retro_tasks := HBoxContainer.new()
+    hud_retro_tasks = retro_tasks
     retro_tasks.anchor_left = 0.5
     retro_tasks.anchor_top = 1.0
     retro_tasks.anchor_right = 0.5
@@ -1994,6 +2009,44 @@ func _build_hud() -> void:
     _add_task_button(retro_tasks, "RETRO: DESCARREGAR", _backhoe_dump)
     _add_task_button(retro_tasks, "PÁ: DESCARREGAR", _loader_dump)
     _add_task_button(retro_tasks, "ENTREGAR", _unload_material)
+
+func _refresh_hud_layout() -> void:
+    if hud_drive_panel != null:
+        hud_drive_panel.visible = not on_foot
+    if hud_work_panel != null:
+        hud_work_panel.visible = not on_foot and active_machine in [machine, excavator, loader, backhoe]
+    if movement_joystick != null:
+        movement_joystick.visible = on_foot
+    for button in hud_action_buttons.values():
+        button.visible = false
+    var action_groups := {
+        machine: ["blade_raise", "blade_lower"],
+        excavator: ["arm_raise", "arm_lower", "bucket_curl", "bucket_open"],
+        loader: ["loader_raise", "loader_lower", "loader_curl", "loader_open"],
+        backhoe: ["backhoe_raise", "backhoe_lower", "backhoe_curl", "backhoe_open"]
+    }
+    if not on_foot and active_machine != null and action_groups.has(active_machine):
+        for action in action_groups[active_machine]:
+            if hud_action_buttons.has(action):
+                hud_action_buttons[action].visible = true
+    for button in hud_task_buttons.values():
+        button.visible = false
+    var task_groups := {
+        excavator: ["ESCAVAR", "ENTREGAR"],
+        truck: ["DESCARREGAR"],
+        loader: ["PÁ: RECOLHER", "PÁ: DESCARREGAR"],
+        service_truck: ["ÁGUA"],
+        backhoe: ["RETRO: RECOLHER", "RETRO: DESCARREGAR"]
+    }
+    if not on_foot and active_machine != null and task_groups.has(active_machine):
+        for caption in task_groups[active_machine]:
+            if hud_task_buttons.has(caption):
+                hud_task_buttons[caption].visible = true
+    var show_tasks := not on_foot and active_machine != null and task_groups.has(active_machine)
+    if hud_task_panel != null:
+        hud_task_panel.visible = show_tasks
+    if hud_retro_tasks != null:
+        hud_retro_tasks.visible = show_tasks and active_machine == backhoe
 
 func _build_settings_panel(root: Control) -> void:
     settings_overlay = ColorRect.new()
@@ -2111,6 +2164,7 @@ func _add_hud_action(parent: GridContainer, caption: String, action: String) -> 
     button.button_down.connect(func(): _set_action(action, true))
     button.button_up.connect(func(): _set_action(action, false))
     parent.add_child(button)
+    hud_action_buttons[action] = button
 
 func _add_task_button(parent: HBoxContainer, caption: String, callback: Callable) -> void:
     var button := Button.new()
@@ -2120,6 +2174,7 @@ func _add_task_button(parent: HBoxContainer, caption: String, callback: Callable
     button.add_theme_font_size_override("font_size", 11)
     button.pressed.connect(callback)
     parent.add_child(button)
+    hud_task_buttons[caption] = button
 
 func _add_control_button(caption: String, offset: Vector2, action: String) -> void:
     var button := Button.new()
@@ -2443,6 +2498,7 @@ func _enter_vehicle_by_index(index: int) -> void:
     throttle_value = 0.0
     steering_value = 0.0
     mission_label.text = "NA MÁQUINA • Dirija e opere os implementos"
+    _refresh_hud_layout()
 
 func _toggle_vehicle_entry() -> void:
     if on_foot:
@@ -2477,6 +2533,7 @@ func _toggle_vehicle_entry() -> void:
         smoothed_aux_drive = 0.0
         smoothed_aux_turn = 0.0
         mission_label.text = "A PÉ • Explore o canteiro e aproxime-se de outra máquina"
+        _refresh_hud_layout()
 
 func _animate_dozer_blade(input_axis: float, drive: float, delta: float) -> void:
     if dozer_blade_pivot == null:
@@ -2576,6 +2633,7 @@ func _select_machine(index: int) -> void:
             active_machine = backhoe
             mission_label.text = "RETROESCAVADEIRA • Use a lança traseira para escavar e carregar"
     _update_camera(0.0)
+    _refresh_hud_layout()
 
 func _update_camera(delta: float) -> void:
     if follow_camera == null:
