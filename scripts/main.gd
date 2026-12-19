@@ -782,6 +782,19 @@ func _build_ground_surface_details() -> void:
         rock.position = Vector3(rock_x, 0.11, rock_z)
         rock.scale = Vector3(1.0 + float(i % 4) * 0.35, 0.55, 0.8 + float(i % 3) * 0.3)
         rock.rotation_degrees.y = float((i * 41) % 360)
+        # As pedras passam a bloquear fisicamente personagens e máquinas.
+        var rock_body := StaticBody3D.new()
+        rock_body.name = "GroundRockCollision"
+        rock_body.position = rock.position
+        add_child(rock_body)
+        rock.position = Vector3.ZERO
+        rock_body.add_child(rock)
+        var rock_shape := CollisionShape3D.new()
+        var rock_collision := SphereShape3D.new()
+        rock_collision.radius = 0.18
+        rock_shape.shape = rock_collision
+        rock_shape.scale = rock.scale
+        rock_body.add_child(rock_shape)
         var rock_mat := StandardMaterial3D.new()
         rock_mat.albedo_color = Color(0.31 + float(i % 4) * 0.035, 0.29 + float(i % 3) * 0.025, 0.24)
         rock_mat.roughness = 1.0
