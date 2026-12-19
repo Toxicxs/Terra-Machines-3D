@@ -1522,6 +1522,10 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
         var blade := _vehicle_part(vehicle, Vector3(0, 0.62, 0.15), Vector3(2.15, 0.20, 1.15), Color(0.55, 0.57, 0.58))
         blade.rotation_degrees.y = -12.0
         grader_blade = blade
+        # Chassi articulado longo e conjunto de direção frontal da motoniveladora.
+        _vehicle_part(vehicle, Vector3(0, 0.88, 0.95), Vector3(0.72, 0.34, 2.25), Color(0.22, 0.25, 0.26))
+        _vehicle_part(vehicle, Vector3(0, 0.78, -1.42), Vector3(0.82, 0.30, 1.25), Color(0.25, 0.28, 0.29))
+        _vehicle_part(vehicle, Vector3(0, 0.55, 0.05), Vector3(0.20, 0.18, 1.85), Color(0.48, 0.50, 0.51))
         for side in [-1.0, 1.0]:
             for z in [-1.25, 0.0, 1.25]:
                 var wheel := MeshInstance3D.new()
@@ -1538,6 +1542,27 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
                 vehicle.add_child(wheel)
                 fleet_wheels.append(wheel)
                 fleet_wheel_home_y[wheel.get_instance_id()] = wheel.position.y
+            # Braços diagonais que sustentam a lâmina central.
+            var blade_arm := _vehicle_part(vehicle, Vector3(side * 0.72, 0.68, 0.42),
+                Vector3(0.16, 0.16, 1.55), Color(0.34, 0.37, 0.38))
+            blade_arm.rotation_degrees.y = side * -18.0
+            _vehicle_part(vehicle, Vector3(side * 1.13, 1.12, -1.48),
+                Vector3(0.12, 0.78, 0.12), Color(0.34, 0.37, 0.38))
+        # Cilindros hidráulicos visíveis da articulação da lâmina.
+        for side in [-1.0, 1.0]:
+            var ram := MeshInstance3D.new()
+            var ram_mesh := CylinderMesh.new()
+            ram_mesh.top_radius = 0.055
+            ram_mesh.bottom_radius = 0.055
+            ram_mesh.height = 0.82
+            ram.mesh = ram_mesh
+            ram.position = Vector3(side * 0.54, 0.91, 0.58)
+            ram.rotation_degrees.x = -28.0
+            var ram_mat := StandardMaterial3D.new()
+            ram_mat.albedo_color = Color(0.66, 0.69, 0.70)
+            ram_mat.metallic = 0.72
+            ram.material_override = ram_mat
+            vehicle.add_child(ram)
     elif kind == 1:
         _vehicle_part(vehicle, Vector3(0, 0.85, 0), Vector3(2.15, 0.75, 3.5), yellow)
         _vehicle_part(vehicle, Vector3(0, 1.55, -1.0), Vector3(1.55, 1.15, 1.45), dark)
@@ -1557,6 +1582,30 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
         drum.material_override = steel
         vehicle.add_child(drum)
         roller_drum = drum
+        # Tanque de água, proteção superior e raspador do tambor.
+        var water_tank := MeshInstance3D.new()
+        var tank_mesh := CylinderMesh.new()
+        tank_mesh.top_radius = 0.57
+        tank_mesh.bottom_radius = 0.57
+        tank_mesh.height = 1.42
+        water_tank.mesh = tank_mesh
+        water_tank.position = Vector3(0, 1.52, -0.92)
+        water_tank.rotation_degrees.z = 90
+        var tank_mat := StandardMaterial3D.new()
+        tank_mat.albedo_color = Color(0.22, 0.48, 0.60)
+        tank_mat.metallic = 0.18
+        tank_mat.roughness = 0.48
+        water_tank.material_override = tank_mat
+        vehicle.add_child(water_tank)
+        _vehicle_part(vehicle, Vector3(0, 0.18, 1.48), Vector3(2.18, 0.12, 0.18), Color(0.22, 0.24, 0.25))
+        for side in [-1.0, 1.0]:
+            for z_pos in [-1.48, -0.35]:
+                var post := _vehicle_part(vehicle, Vector3(side * 0.88, 2.02, z_pos),
+                    Vector3(0.10, 1.55, 0.10), Color(0.16, 0.19, 0.20))
+                post.name = "RollerROPSPost"
+            var guard := _vehicle_part(vehicle, Vector3(side * 0.88, 2.80, -0.92),
+                Vector3(0.10, 0.10, 1.22), Color(0.16, 0.19, 0.20))
+        _vehicle_part(vehicle, Vector3(0, 2.80, -1.48), Vector3(1.86, 0.10, 0.10), Color(0.16, 0.19, 0.20))
         for side in [-1.0, 1.0]:
             var rear_wheel := MeshInstance3D.new()
             var rw := CylinderMesh.new()
@@ -1575,7 +1624,30 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
         _vehicle_part(vehicle, Vector3(0, 2.0, -1.15), Vector3(1.9, 1.45, 1.7), dark)
         _vehicle_part(vehicle, Vector3(0, 2.55, -1.15), Vector3(1.55, 0.72, 1.38), Color(0.27, 0.45, 0.54))
         _vehicle_part(vehicle, Vector3(0, 1.85, 1.75), Vector3(2.55, 0.22, 1.75), Color(0.31, 0.33, 0.34))
+        # Caçamba profunda com laterais inclinadas, nervuras e tampa traseira.
+        _vehicle_part(vehicle, Vector3(0, 2.02, 1.72), Vector3(2.58, 0.16, 1.78), Color(0.42, 0.44, 0.45))
         for side in [-1.0, 1.0]:
+            var bed_wall := _vehicle_part(vehicle, Vector3(side * 1.27, 2.48, 1.72),
+                Vector3(0.14, 0.92, 1.92), Color(0.64, 0.29, 0.13))
+            bed_wall.rotation_degrees.z = side * -5.0
+            for rib_index in range(4):
+                _vehicle_part(vehicle, Vector3(side * 1.35, 2.47, 0.98 + float(rib_index) * 0.48),
+                    Vector3(0.07, 0.72, 0.09), Color(0.37, 0.19, 0.12))
+        _vehicle_part(vehicle, Vector3(0, 2.47, 2.66), Vector3(2.58, 0.88, 0.14), Color(0.57, 0.25, 0.12))
+        _vehicle_part(vehicle, Vector3(0, 2.94, 1.72), Vector3(2.70, 0.10, 1.98), Color(0.47, 0.22, 0.12))
+        # Dobradiças, travessas do chassi e articulação central do caminhão.
+        _vehicle_part(vehicle, Vector3(0, 0.78, 0.05), Vector3(0.82, 0.34, 3.45), Color(0.18, 0.20, 0.21))
+        var hitch := MeshInstance3D.new()
+        var hitch_mesh := SphereMesh.new()
+        hitch_mesh.radius = 0.30
+        hitch_mesh.height = 0.42
+        hitch.mesh = hitch_mesh
+        hitch.position = Vector3(0, 1.10, -0.18)
+        hitch.material_override = steel
+        vehicle.add_child(hitch)
+        for side in [-1.0, 1.0]:
+            _vehicle_part(vehicle, Vector3(side * 1.12, 0.95, 0.18),
+                Vector3(0.12, 0.22, 2.85), Color(0.30, 0.32, 0.33))
             for z in [-1.45, 1.65]:
                 var wheel := MeshInstance3D.new()
                 var wm := CylinderMesh.new()
