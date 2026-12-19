@@ -148,6 +148,8 @@ var ground_soil_material: StandardMaterial3D
 var exhaust_emitters: Array[CPUParticles3D] = []
 var fleet_light_sets: Array[Dictionary] = []
 var fleet_light_clock := 0.0
+var telemetry_label: Label
+var telemetry_clock := 0.0
 
 func _ready() -> void:
     _build_world()
@@ -1771,6 +1773,27 @@ func _build_hud() -> void:
     weather_label.add_theme_font_size_override("font_size", 13)
     root.add_child(weather_label)
 
+    var telemetry_panel := PanelContainer.new()
+    telemetry_panel.name = "VehicleTelemetryPanel"
+    telemetry_panel.anchor_left = 0.5
+    telemetry_panel.anchor_top = 1.0
+    telemetry_panel.anchor_right = 0.5
+    telemetry_panel.anchor_bottom = 1.0
+    telemetry_panel.offset_left = -150
+    telemetry_panel.offset_top = -78
+    telemetry_panel.offset_right = 150
+    telemetry_panel.offset_bottom = -18
+    telemetry_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+    root.add_child(telemetry_panel)
+    telemetry_label = Label.new()
+    telemetry_label.name = "VehicleTelemetry"
+    telemetry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    telemetry_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    telemetry_label.add_theme_font_size_override("font_size", 14)
+    telemetry_label.add_theme_color_override("font_color", Color(0.92, 0.96, 0.98))
+    telemetry_label.text = "A PÉ  •  VEÍCULO NÃO OPERADO"
+    telemetry_panel.add_child(telemetry_label)
+
     var vehicle_menu := OptionButton.new()
     vehicle_menu.anchor_left = 0.0
     vehicle_menu.anchor_top = 0.0
@@ -2089,9 +2112,43 @@ func _set_action(action: String, pressed: bool) -> void:
         "walk_left": walk_input.x = -1.0 if pressed else 0.0
         "walk_right": walk_input.x = 1.0 if pressed else 0.0
 
+func _update_vehicle_telemetry(delta: float, drive: float) -> void:
+    if telemetry_label == null:
+        return
+    telemetry_clock += delta
+    if telemetry_clock < 0.12:
+        return
+    telemetry_clock = 0.0
+    if on_foot or active_machine == null:
+        telemetry_label.text = "A PÉ  •  ENTRE EM UMA MÁQUINA PARA VER OS INSTRUMENTOS"
+        return
+    var speed_kmh := absf(drive) * 32.0
+    var rpm := 720 + int(absf(drive) * 1680.0)
+    if active_machine == excavator:
+        rpm += int(maxf(absf(arm_axis), absf(bucket_axis)) * 260.0)
+    elif active_machine == loader:
+        rpm += int(maxf(absf(loader_boom_axis), absf(loader_bucket_axis)) * 260.0)
+    elif active_machine == backhoe:
+        rpm += int(maxf(absf(backhoe_boom_axis), absf(backhoe_bucket_axis)) * 260.0)
+    var gear := "R" if drive < -0.08 else ("N" if absf(drive) <= 0.08 else ("2" if speed_kmh > 18.0 else "1"))
+    var detail := "MOTOR %d RPM  •  %s  •  %.0f KM/H" % [rpm, gear, speed_kmh]
+    if active_machine == truck:
+        detail += "  •  CARGA %d/%d" % [truck.load_units, truck.capacity]
+    elif active_machine == service_truck:
+        detail += "  •  ÁGUA %d%%" % int(water_level)
+    elif active_machine == excavator:
+        detail += "  •  CAÇAMBA %d/5" % excavator.load_units
+    elif active_machine == loader:
+        detail += "  •  CAÇAMBA %d/8" % loader_bucket_units
+    elif active_machine == backhoe:
+        detail += "  •  CAÇAMBA %d/6" % backhoe_load
+    telemetry_label.text = detail
+
 func _process(delta: float) -> void:
     _update_climate(delta)
     _update_weather(delta)
+    if on_foot:
+        _update_vehicle_telemetry(delta, 0.0)
     if on_foot:
         _update_fleet_lighting(delta, 0.0)
         _update_exhaust_effects(false, 0.0)
@@ -2144,6 +2201,7 @@ func _process(delta: float) -> void:
         hydraulic_activity = maxf(absf(loader_boom_axis), absf(loader_bucket_axis))
     elif active_machine == backhoe:
         hydraulic_activity = maxf(absf(backhoe_boom_axis), absf(backhoe_bucket_axis))
+    _update_vehicle_telemetry(delta, applied_drive)
     machine_audio.set_engine_state(machine_mode, applied_drive, active_machine.global_position, true)
     _update_fleet_lighting(delta, applied_turn)
     _update_exhaust_effects(true, applied_drive)
