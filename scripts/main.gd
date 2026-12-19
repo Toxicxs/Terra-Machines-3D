@@ -867,6 +867,39 @@ func _build_compacted_routes() -> void:
     for segment in route_segments:
         # Uma única faixa por trecho evita faces coplanares e cintilação (z-fighting).
         _make_compacted_strip(segment[0], segment[1], segment[2], Color(0.34, 0.25, 0.17))
+        # Sulcos paralelos deixados pelos pneus, discretos e mais escuros que o solo.
+        var route_direction: Vector3 = (segment[1] - segment[0]).normalized()
+        var route_side := Vector3(route_direction.z, 0.0, -route_direction.x)
+        for rut_side in [-1.0, 1.0]:
+            var rut := MeshInstance3D.new()
+            var rut_mesh := BoxMesh.new()
+            rut_mesh.size = Vector3(0.18, 0.018, (segment[1] - segment[0]).length() * 0.94)
+            rut.mesh = rut_mesh
+            rut.position = (segment[0] + segment[1]) * 0.5 + route_side * rut_side * segment[2] * 0.27 + Vector3(0, 0.026, 0)
+            rut.rotation.y = atan2(route_direction.x, route_direction.z)
+            var rut_mat := StandardMaterial3D.new()
+            rut_mat.albedo_color = Color(0.22, 0.16, 0.105)
+            rut_mat.roughness = 1.0
+            rut_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+            rut.material_override = rut_mat
+            add_child(rut)
+        # Bordas quebradas de terra acumulada nas laterais do caminho.
+        for edge_index in range(5):
+            var edge_t := 0.12 + float(edge_index) * 0.19
+            for edge_side in [-1.0, 1.0]:
+                var shoulder := MeshInstance3D.new()
+                var shoulder_mesh := SphereMesh.new()
+                shoulder_mesh.radius = 0.24
+                shoulder_mesh.height = 0.11
+                shoulder.mesh = shoulder_mesh
+                shoulder.position = segment[0].lerp(segment[1], edge_t) + route_side * edge_side * (segment[2] * 0.53 + float(edge_index % 2) * 0.12) + Vector3(0, 0.045, 0)
+                shoulder.scale = Vector3(1.3, 0.45, 0.9)
+                var shoulder_mat := StandardMaterial3D.new()
+                shoulder_mat.albedo_color = Color(0.31, 0.225, 0.145)
+                shoulder_mat.roughness = 1.0
+                shoulder_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+                shoulder.material_override = shoulder_mat
+                add_child(shoulder)
     for i in range(26):
         var pebble := MeshInstance3D.new()
         var pebble_mesh := SphereMesh.new()
