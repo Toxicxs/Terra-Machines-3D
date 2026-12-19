@@ -1141,6 +1141,75 @@ func _decorate_heavy_vehicle(vehicle: Node3D, width: float, length: float, cab_h
             bolt.material_override = silver
             vehicle.add_child(bolt)
 
+    # Carenagem arredondada do capô e tampa do motor para quebrar o aspecto de blocos.
+    var engine_cover := MeshInstance3D.new()
+    var engine_mesh := SphereMesh.new()
+    engine_mesh.radius = 1.0
+    engine_mesh.height = 2.0
+    engine_mesh.radial_segments = 16
+    engine_mesh.rings = 8
+    engine_cover.mesh = engine_mesh
+    engine_cover.position = Vector3(0, 1.02, -length * 0.39)
+    engine_cover.scale = Vector3(width * 0.34, 0.30, length * 0.19)
+    var body_paint := StandardMaterial3D.new()
+    body_paint.albedo_color = Color(0.82, 0.57, 0.12)
+    body_paint.roughness = 0.78
+    body_paint.metallic = 0.08
+    body_paint.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+    engine_cover.material_override = body_paint
+    vehicle.add_child(engine_cover)
+
+    # Para-lamas arredondados, cubos metálicos e porcas nas rodas.
+    for side in [-1.0, 1.0]:
+        for axle_z in [-length * 0.34, length * 0.34]:
+            var fender := MeshInstance3D.new()
+            var fender_mesh := TorusMesh.new()
+            fender_mesh.inner_radius = 0.48
+            fender_mesh.outer_radius = 0.62
+            fender_mesh.rings = 8
+            fender_mesh.ring_segments = 16
+            fender.mesh = fender_mesh
+            fender.position = Vector3(side * width * 0.49, 0.56, axle_z)
+            fender.rotation_degrees.z = 90.0
+            fender.material_override = dark_metal
+            vehicle.add_child(fender)
+            var hub := MeshInstance3D.new()
+            var hub_mesh := CylinderMesh.new()
+            hub_mesh.top_radius = 0.25
+            hub_mesh.bottom_radius = 0.25
+            hub_mesh.height = 0.12
+            hub.mesh = hub_mesh
+            hub.position = Vector3(side * (width * 0.49 + 0.10), 0.56, axle_z)
+            hub.rotation_degrees.z = 90.0
+            hub.material_override = silver
+            vehicle.add_child(hub)
+            for lug_index in range(6):
+                var lug_angle := TAU * float(lug_index) / 6.0
+                var lug := MeshInstance3D.new()
+                var lug_mesh := SphereMesh.new()
+                lug_mesh.radius = 0.035
+                lug_mesh.height = 0.035
+                lug.mesh = lug_mesh
+                lug.position = hub.position + Vector3(0, cos(lug_angle) * 0.17, sin(lug_angle) * 0.17)
+                lug.material_override = dark_metal
+                vehicle.add_child(lug)
+
+    # Grelhas de ventilação no capô, degraus reforçados e giroflex de segurança.
+    for vent_index in range(5):
+        var vent := _vehicle_part(vehicle,
+            Vector3((float(vent_index) - 2.0) * width * 0.075, 1.22, -length * 0.36),
+            Vector3(0.045, 0.025, length * 0.20), dark_metal.albedo_color)
+        vent.rotation_degrees.y = -8.0
+    var beacon := MeshInstance3D.new()
+    var beacon_mesh := CylinderMesh.new()
+    beacon_mesh.top_radius = 0.10
+    beacon_mesh.bottom_radius = 0.14
+    beacon_mesh.height = 0.18
+    beacon.mesh = beacon_mesh
+    beacon.position = Vector3(0, cab_height + 0.72, length * 0.12)
+    beacon.material_override = lamp
+    vehicle.add_child(beacon)
+
 
     # Escapamento vertical com base, tubo e ponteira metálica.
     for side in [-1.0, 1.0]:
@@ -1240,6 +1309,8 @@ func _build_equipment() -> void:
     _build_loader_tools()
     _build_water_spray()
     backhoe = _build_backhoe()
+    _decorate_heavy_vehicle(excavator, 2.7, 4.6, 2.1)
+    _decorate_heavy_vehicle(truck, 2.5, 4.2, 2.1)
     _decorate_heavy_vehicle(loader, 2.15, 3.5, 2.0)
     _decorate_heavy_vehicle(service_truck, 2.2, 4.2, 2.05)
     _decorate_heavy_vehicle(grader, 2.25, 3.0, 2.08)
