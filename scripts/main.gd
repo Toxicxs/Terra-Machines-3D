@@ -3191,9 +3191,18 @@ func _build_mud_areas() -> void:
             add_child(rut_mark)
 
 func _is_in_mud(position: Vector3) -> bool:
-    for patch_position in mud_patches:
+    # A área de tração acompanha o formato oval e a rotação de cada
+    # atoleiro visível, em vez de usar um círculo grande e impreciso.
+    for i in range(mud_patches.size()):
+        var patch_position: Vector3 = mud_patches[i]
         var offset := position - patch_position
-        if Vector2(offset.x, offset.z).length() < 4.2:
+        var angle := float(i) * 0.73
+        var local_x := offset.x * cos(angle) - offset.z * sin(angle)
+        var local_z := offset.x * sin(angle) + offset.z * cos(angle)
+        var radius_x := 4.0 + float(i % 2)
+        var radius_z := 2.5
+        var ellipse_distance := (local_x * local_x) / (radius_x * radius_x) + (local_z * local_z) / (radius_z * radius_z)
+        if ellipse_distance <= 1.0:
             return true
     return false
 
