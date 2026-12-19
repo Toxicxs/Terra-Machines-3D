@@ -148,6 +148,7 @@ var excavation_surface: MeshInstance3D
 var excavation_depth := 0.0
 var excavation_passes := 0
 var fill_deposit_units := 0
+var fill_grade_passes := 0
 var fill_deposit_mesh: MeshInstance3D
 var dozer_rollers: Array[MeshInstance3D] = []
 var machine_dust_emitters: Array[CPUParticles3D] = []
@@ -2867,6 +2868,7 @@ func _build_hud() -> void:
     _add_task_button(retro_tasks_hud, "PÁ: DESCARREGAR", _loader_dump)
     _add_task_button(retro_tasks_hud, "DESCARREGAR NO CAMINHÃO", _unload_material)
     _add_task_button(retro_tasks_hud, "FORMAR ATERRO", _unload_truck_to_fill)
+    _add_task_button(retro_tasks_hud, "NIVELAR ATERRO", _grade_fill_area)
     _build_main_menu(root)
     _build_world_map(root)
 
@@ -2947,6 +2949,7 @@ func _save_game(show_feedback: bool = true) -> void:
     config.set_value("progress", "contract_progress", contract_progress)
     config.set_value("progress", "pile_remaining", pile_remaining)
     config.set_value("progress", "fill_deposit_units", fill_deposit_units)
+    config.set_value("progress", "fill_grade_passes", fill_grade_passes)
     config.set_value("progress", "water_level", water_level)
     config.set_value("progress", "truck_load", truck.load_units if truck != null else 0)
     config.set_value("progress", "excavator_load", excavator.material_units if excavator != null else 0)
@@ -2990,6 +2993,7 @@ func _load_game(show_feedback: bool = false) -> void:
     contract_progress = maxi(0, int(config.get_value("progress", "contract_progress", contract_progress)))
     pile_remaining = clampi(int(config.get_value("progress", "pile_remaining", pile_remaining)), 0, 20)
     fill_deposit_units = maxi(0, int(config.get_value("progress", "fill_deposit_units", fill_deposit_units)))
+    fill_grade_passes = maxi(0, int(config.get_value("progress", "fill_grade_passes", fill_grade_passes)))
     _update_fill_deposit_visual()
     water_level = clampf(float(config.get_value("progress", "water_level", water_level)), 0.0, 100.0)
     if truck != null:
@@ -3348,6 +3352,8 @@ func _update_contextual_hud() -> void:
             available = active_machine == loader
         elif caption == "FORMAR ATERRO":
             available = active_machine == truck
+        elif caption == "NIVELAR ATERRO":
+            available = active_machine == machine or active_machine == grader
         elif caption == "DESCARREGAR NO CAMINHÃO":
             available = active_machine == excavator
         control.visible = not on_foot and available
@@ -4252,8 +4258,37 @@ func _update_fill_deposit_visual() -> void:
     var units := float(fill_deposit_units)
     fill_deposit_mesh.visible = fill_deposit_units > 0
     fill_deposit_mesh.position = Vector3(46.0, 0.06 + minf(units * 0.018, 1.05), 15.0)
-    fill_deposit_mesh.scale = Vector3(2.0 + minf(units * 0.075, 3.2),
-        0.08 + minf(units * 0.018, 1.05), 1.65 + minf(units * 0.06, 2.7))
+    var grade_ratio := clampf(float(fill_grade_passes) * 0.12, 0.0, 0.72)
+    fill_deposit_mesh.scale = Vector3(2.0 + minf(units * 0.075, 3.2) + grade_ratio * 2.2,
+        maxf(0.025, 0.08 + minf(units * 0.018, 1.05) * (1.0 - grade_ratio)),
+        1.65 + minf(units * 0.06, 2.7) + grade_ratio * 1.8)
+
+
+func _grade_fill_area() -> void:
+    if active_machine != machine and active_machine != grader:
+        mission_label.text = "USE O TRATOR DE ESTEIRAS OU A MOTONIVELADORA"
+        return
+    if active_machine.global_position.distance_to(Vector3(46.0, 0.0, 15.0)) > 16.0:
+        mission_label.text = "LEVE A MÁQUINA ATÉ A ÁREA DE ATERRO"
+        return
+    var blade_is_down := false
+    if active_machine == machine:
+        blade_is_down = dozer_blade_pivot != null and dozer_blade_pivot.rotation.x > 0.16
+    else:
+        blade_is_down = grader_blade != null and grader_blade.rotation.x > 0.12
+    if not blade_is_down:
+        mission_label.text = "ABAIXE A LÂMINA ANTES DE NIVELAR O ATERRO"
+        return
+    if fill_deposit_units <= 0:
+        mission_label.text = "NÃO HÁ MAIS TERRA SOLTA • ATERRO NIVELADO"
+        return
+    var processed := mini(fill_deposit_units, 3)
+    fill_deposit_units -= processed
+    fill_grade_passes += 1
+    _update_fill_deposit_visual()
+    machine_audio.play_load()
+    mission_label.text = "NIVELAMENTO • %d unidades espalhadas | Restam %d | Passadas: %d" % [processed, fill_deposit_units, fill_grade_passes]
+    _save_game(false)
 
 
 func _unload_truck_to_fill() -> void:
