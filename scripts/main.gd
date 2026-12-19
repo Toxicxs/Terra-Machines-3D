@@ -176,6 +176,8 @@ var fleet_wheels: Array[MeshInstance3D] = []
 var fleet_wheel_home_y: Dictionary = {}
 var fleet_wheel_clock := 0.0
 var grader_grade_timer := 0.0
+var fleet_steering_wheels: Array[MeshInstance3D] = []
+var fleet_steering_home: Array[Vector3] = []
 var save_clock := 0.0
 var contract_stage := 0
 var contract_progress := 0
@@ -1092,6 +1094,8 @@ func _decorate_heavy_vehicle(vehicle: Node3D, width: float, length: float, cab_h
     steering_wheel.rotation_degrees.x = 90.0
     steering_wheel.material_override = dark_metal
     vehicle.add_child(steering_wheel)
+    fleet_steering_wheels.append(steering_wheel)
+    fleet_steering_home.append(steering_wheel.rotation)
     for gauge_index in range(3):
         var gauge := MeshInstance3D.new()
         var gauge_mesh := CylinderMesh.new()
@@ -1696,6 +1700,8 @@ func _build_extra_vehicle(label: String, pos: Vector3, tint: Color, tanker: bool
             rubber.albedo_color = Color(0.055, 0.06, 0.06)
             wheel.material_override = rubber
             vehicle.add_child(wheel)
+            fleet_wheels.append(wheel)
+            fleet_wheel_home_y[wheel.get_instance_id()] = wheel.position.y
     if tanker:
         var tank := MeshInstance3D.new()
         var tank_mesh := CylinderMesh.new()
@@ -2655,6 +2661,7 @@ func _process(delta: float) -> void:
     _animate_loader_tools(delta)
     _animate_backhoe(delta)
     _animate_grader_and_roller(delta, applied_drive)
+    _animate_fleet_steering(delta, applied_turn)
     if active_machine == service_truck and water_spraying and water_level > 0.0:
         water_particles.emitting = true
         water_level = maxf(0.0, water_level - delta * 2.2)
@@ -2729,13 +2736,22 @@ func _animate_grader_and_roller(delta: float, drive: float) -> void:
         var wheel := fleet_wheels[index]
         if not is_instance_valid(wheel):
             continue
-        if wheel.get_parent() == grader or wheel.get_parent() == roller or wheel.get_parent() == articulated_truck:
+        if wheel.get_parent() == grader or wheel.get_parent() == roller or wheel.get_parent() == articulated_truck or wheel.get_parent() == loader or wheel.get_parent() == service_truck or wheel.get_parent() == backhoe:
             if absf(drive) > 0.025 and active_machine == wheel.get_parent():
                 wheel.rotate_object_local(Vector3.RIGHT, -drive * delta * 4.2)
                 var home_y := float(fleet_wheel_home_y.get(wheel.get_instance_id(), wheel.position.y))
                 wheel.position.y = home_y + sin(fleet_wheel_clock * 13.0 + float(index)) * 0.018
             else:
                 wheel.position.y = move_toward(wheel.position.y, float(fleet_wheel_home_y.get(wheel.get_instance_id(), wheel.position.y)), delta * 0.08)
+
+func _animate_fleet_steering(delta: float, steering: float) -> void:
+    for i in range(fleet_steering_wheels.size()):
+        var wheel := fleet_steering_wheels[i]
+        if not is_instance_valid(wheel):
+            continue
+        var rest: Vector3 = fleet_steering_home[i]
+        var target := rest + Vector3(0, 0, -steering * 0.72)
+        wheel.rotation = wheel.rotation.lerp(target, clampf(delta * 7.0, 0.0, 1.0))
 
 func _leave_grader_grade_mark() -> void:
     if grader == null:
@@ -3466,6 +3482,8 @@ func _build_backhoe() -> Node3D:
             rubber.albedo_color = Color(0.045, 0.05, 0.05)
             wheel.material_override = rubber
             vehicle.add_child(wheel)
+            fleet_wheels.append(wheel)
+            fleet_wheel_home_y[wheel.get_instance_id()] = wheel.position.y
     backhoe_boom = Node3D.new()
     backhoe_boom.name = "BackhoeRearBoom"
     backhoe_boom.position = Vector3(0, 1.65, 1.65)
