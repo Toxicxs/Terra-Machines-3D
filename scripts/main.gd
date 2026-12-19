@@ -328,32 +328,78 @@ func _build_vegetation() -> void:
     var tree_positions := [Vector3(-34, 0, -29), Vector3(-36, 0, 27), Vector3(34, 0, -31), Vector3(36, 0, 29), Vector3(-25, 0, 35), Vector3(24, 0, 35)]
     for i in range(tree_positions.size()):
         var p: Vector3 = tree_positions[i]
+        var tree := Node3D.new()
+        tree.name = "StylizedTree_%02d" % i
+        tree.position = p
+        add_child(tree)
+
+        var bark := StandardMaterial3D.new()
+        bark.albedo_color = Color(0.28, 0.17, 0.095) if i % 2 == 0 else Color(0.36, 0.22, 0.12)
+        bark.roughness = 1.0
+        bark.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        var leaves := StandardMaterial3D.new()
+        leaves.albedo_color = Color(0.16, 0.39, 0.13) if i % 3 == 0 else (Color(0.22, 0.48, 0.16) if i % 3 == 1 else Color(0.29, 0.52, 0.18))
+        leaves.roughness = 1.0
+        leaves.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        var leaf_light := StandardMaterial3D.new()
+        leaf_light.albedo_color = Color(0.36, 0.59, 0.21)
+        leaf_light.roughness = 1.0
+        leaf_light.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+
         var trunk := MeshInstance3D.new()
         var trunk_mesh := CylinderMesh.new()
-        trunk_mesh.top_radius = 0.18
-        trunk_mesh.bottom_radius = 0.28
-        trunk_mesh.height = 2.0
+        trunk_mesh.top_radius = 0.19
+        trunk_mesh.bottom_radius = 0.34
+        trunk_mesh.height = 3.2
         trunk.mesh = trunk_mesh
-        trunk.position = p + Vector3(0, 1.0, 0)
-        var trunk_mat := StandardMaterial3D.new()
-        trunk_mat.albedo_color = Color(0.25, 0.17, 0.10)
-        trunk_mat.roughness = 1.0
-        trunk.material_override = trunk_mat
-        add_child(trunk)
-        var crown := MeshInstance3D.new()
-        var crown_mesh := SphereMesh.new()
-        crown_mesh.radius = 1.45
-        crown_mesh.height = 2.7
-        crown.mesh = crown_mesh
-        crown.position = p + Vector3(0, 2.55, 0)
-        crown.scale = Vector3(1.0 + float(i % 2) * 0.18, 1.0, 0.9)
-        var leaf_mat := StandardMaterial3D.new()
-        leaf_mat.albedo_color = Color(0.20 + float(i % 3) * 0.035, 0.48 + float(i % 2) * 0.07, 0.16)
-        leaf_mat.roughness = 1.0
-        leaf_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-        crown.material_override = leaf_mat
-        add_child(crown)
-        wind_nodes.append(crown)
+        trunk.position = Vector3(0, 1.6, 0)
+        trunk.material_override = bark
+        tree.add_child(trunk)
+
+        # Galhos inclinados dão silhueta de árvore, em vez de um tronco com uma bola.
+        for branch_index in range(5):
+            var side := -1.0 if branch_index % 2 == 0 else 1.0
+            var branch := MeshInstance3D.new()
+            var branch_mesh := CylinderMesh.new()
+            branch_mesh.top_radius = 0.055
+            branch_mesh.bottom_radius = 0.12
+            branch_mesh.height = 1.55
+            branch.mesh = branch_mesh
+            branch.position = Vector3(side * 0.34, 1.75 + float(branch_index) * 0.22, 0.0 if branch_index < 3 else side * 0.18)
+            branch.rotation_degrees = Vector3(0, 0, -side * 48.0)
+            branch.material_override = bark
+            tree.add_child(branch)
+
+        # Copa formada por vários volumes sobrepostos e de tamanhos diferentes.
+        var crown_offsets := [
+            Vector3(0, 3.75, 0), Vector3(-0.82, 3.55, 0.12),
+            Vector3(0.78, 3.62, -0.12), Vector3(-0.35, 4.25, -0.25),
+            Vector3(0.42, 4.28, 0.22), Vector3(0.0, 3.35, 0.68)
+        ]
+        for crown_index in range(crown_offsets.size()):
+            var crown := MeshInstance3D.new()
+            var crown_mesh := SphereMesh.new()
+            crown_mesh.radius = 0.92 if crown_index == 0 else (0.68 if crown_index < 3 else 0.62)
+            crown_mesh.height = crown_mesh.radius * 1.75
+            crown.mesh = crown_mesh
+            crown.position = crown_offsets[crown_index]
+            crown.scale = Vector3(1.0, 0.92, 0.95)
+            crown.material_override = leaf_light if crown_index == 3 or crown_index == 4 else leaves
+            tree.add_child(crown)
+            if crown_index == 0:
+                wind_nodes.append(crown)
+
+        var trunk_body := StaticBody3D.new()
+        trunk_body.name = "TreeTrunkCollision"
+        var trunk_shape := CollisionShape3D.new()
+        var trunk_capsule := CapsuleShape3D.new()
+        trunk_capsule.radius = 0.30
+        trunk_capsule.height = 3.2
+        trunk_shape.shape = trunk_capsule
+        trunk_shape.position = Vector3(0, 1.6, 0)
+        trunk_body.add_child(trunk_shape)
+        tree.add_child(trunk_body)
+
     var bush_positions := [Vector3(-30, 0.45, -5), Vector3(-33, 0.4, 4), Vector3(31, 0.4, -4), Vector3(33, 0.4, 8), Vector3(-27, 0.4, 25), Vector3(28, 0.4, 25), Vector3(-18, 0.4, 33), Vector3(17, 0.4, 34)]
     for i in range(bush_positions.size()):
         var bush := MeshInstance3D.new()
@@ -378,40 +424,6 @@ func _build_vegetation() -> void:
         tuft.rotation_degrees.z = float((i * 37) % 35) - 17.0
         tuft.rotation_degrees.y = float((i * 53) % 180)
         wind_nodes.append(tuft)
-
-    # Copas em camadas com volumes menores: silhueta mais cartunesca e menos geométrica.
-    for i in range(tree_positions.size()):
-        var p: Vector3 = tree_positions[i]
-        for lobe in range(3):
-            var canopy := MeshInstance3D.new()
-            canopy.name = "LayeredTreeCanopy"
-            var canopy_mesh := SphereMesh.new()
-            canopy_mesh.radius = 0.92 if lobe == 0 else 0.78
-            canopy_mesh.height = 1.55 if lobe == 0 else 1.35
-            canopy.mesh = canopy_mesh
-            var side := -1.0 if lobe == 1 else (1.0 if lobe == 2 else 0.0)
-            canopy.position = p + Vector3(side * 0.82, 2.55 + (0.18 if lobe > 0 else 0.0), 0.12 * side)
-            canopy.scale = Vector3(1.0, 0.92, 0.95)
-            var canopy_mat := StandardMaterial3D.new()
-            canopy_mat.albedo_color = Color(0.16 + float((i + lobe) % 3) * 0.025, 0.42 + float((i + lobe) % 2) * 0.055, 0.13)
-            canopy_mat.roughness = 1.0
-            canopy_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-            canopy.material_override = canopy_mat
-            add_child(canopy)
-            wind_nodes.append(canopy)
-
-    # Touceiras de capim baixo nas bordas do canteiro, evitando as áreas de circulação.
-    for i in range(26):
-        var gx := float(((i * 17) % 75) - 37)
-        var gz := float(((i * 29) % 73) - 36)
-        if absf(gx) < 24.0 and absf(gz) < 24.0:
-            continue
-        var base := Vector3(gx, 0.02, gz)
-        for blade in range(3):
-            var grass_blade := _make_box("StylizedGrassBlade", base + Vector3((float(blade) - 1.0) * 0.13, 0.22, float((i + blade) % 2) * 0.10), Vector3(0.075, 0.42 + float((i + blade) % 3) * 0.07, 0.055), Color(0.30 + float((i + blade) % 3) * 0.045, 0.43 + float(blade) * 0.035, 0.15))
-            grass_blade.rotation_degrees.z = float((i * 13 + blade * 19) % 42) - 21.0
-            grass_blade.rotation_degrees.y = float((i * 31 + blade * 57) % 180)
-            wind_nodes.append(grass_blade)
 
 func _build_site_signage() -> void:
     _make_box("WarningSignPost", Vector3(-25, 1.35, -25), Vector3(0.14, 2.7, 0.14), Color(0.24, 0.26, 0.27))
