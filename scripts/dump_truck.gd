@@ -56,6 +56,115 @@ func _ready() -> void:
             wheel_rest_heights.append(wheel.position.y)
             if z < 0.0:
                 front_wheels.append(wheel)
+    _build_truck_details()
+
+
+func _build_truck_details() -> void:
+    # Cabine com para-brisa, vidros laterais, pilares e acabamento interno.
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color(0.12, 0.31, 0.39, 0.72)
+    glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    glass.roughness = 0.28
+    glass.metallic = 0.08
+    var frame := Color(0.09, 0.12, 0.14)
+    _detail_part(Vector3(0, 1.48, -0.63), Vector3(1.72, 0.62, 0.035), Color(0.12, 0.29, 0.36), glass)
+    for side in [-1.0, 1.0]:
+        _detail_part(Vector3(side * 1.19, 1.48, 0.48), Vector3(0.035, 0.58, 0.94), Color(0.12, 0.29, 0.36), glass)
+        _detail_part(Vector3(side * 1.19, 1.48, -0.02), Vector3(0.09, 0.78, 0.09), frame)
+        _detail_part(Vector3(side * 1.19, 1.48, 0.96), Vector3(0.09, 0.78, 0.09), frame)
+        _detail_part(Vector3(side * 1.29, 1.12, -0.48), Vector3(0.28, 0.10, 0.42), Color(0.13, 0.15, 0.16))
+        _detail_cylinder(Vector3(side * 1.40, 1.82, -0.42), 0.045, 0.42, Color(0.22, 0.24, 0.25), Vector3(0, 0, 90))
+        _detail_part(Vector3(side * 1.48, 2.04, -0.42), Vector3(0.10, 0.24, 0.34), frame)
+        # Degraus antiderrapantes e tanque de combustível.
+        _detail_part(Vector3(side * 1.31, 0.50, -0.20), Vector3(0.34, 0.10, 0.52), Color(0.28, 0.30, 0.31))
+        _detail_cylinder(Vector3(side * 1.31, 0.78, -0.05), 0.20, 0.62, Color(0.19, 0.22, 0.24), Vector3(0, 0, 90))
+
+    # Frente do caminhão: grade, faróis, setas e para-choque reforçado.
+    _detail_part(Vector3(0, 1.02, -0.70), Vector3(1.05, 0.34, 0.07), frame)
+    for i in range(7):
+        _detail_part(Vector3(-0.42 + float(i) * 0.14, 1.02, -0.75), Vector3(0.035, 0.25, 0.025), Color(0.48, 0.52, 0.54))
+    for side in [-1.0, 1.0]:
+        _detail_part(Vector3(side * 0.91, 1.05, -0.72), Vector3(0.25, 0.20, 0.10), Color(1.0, 0.78, 0.35))
+        _detail_part(Vector3(side * 0.91, 0.82, -0.72), Vector3(0.12, 0.09, 0.08), Color(0.9, 0.12, 0.045))
+    _detail_part(Vector3(0, 0.66, -0.83), Vector3(2.62, 0.20, 0.22), Color(0.20, 0.23, 0.25))
+    _detail_part(Vector3(0, 0.55, -0.94), Vector3(0.72, 0.06, 0.08), Color(0.58, 0.60, 0.61))
+
+    # Rodas com cubos centrais, porcas e blocos de banda de rodagem.
+    for side in [-1.0, 1.0]:
+        for axle_z in [-1.35, 1.35]:
+            _detail_cylinder(Vector3(side * 1.49, 0.48, axle_z), 0.24, 0.08, Color(0.48, 0.52, 0.54), Vector3(0, 0, 90))
+            for lug in range(8):
+                var angle := TAU * float(lug) / 8.0
+                var nut := MeshInstance3D.new()
+                var nut_mesh := CylinderMesh.new()
+                nut_mesh.top_radius = 0.035
+                nut_mesh.bottom_radius = 0.035
+                nut_mesh.height = 0.035
+                nut.mesh = nut_mesh
+                nut.position = Vector3(side * 1.55, 0.48 + cos(angle) * 0.16, axle_z + sin(angle) * 0.16)
+                nut.rotation_degrees.z = 90
+                var nut_mat := StandardMaterial3D.new()
+                nut_mat.albedo_color = Color(0.72, 0.74, 0.75)
+                nut_mat.metallic = 0.72
+                nut.material_override = nut_mat
+                add_child(nut)
+            for tread in range(12):
+                var angle := TAU * float(tread) / 12.0
+                var pad := MeshInstance3D.new()
+                var pad_mesh := BoxMesh.new()
+                pad_mesh.size = Vector3(0.34, 0.10, 0.13)
+                pad.mesh = pad_mesh
+                pad.position = Vector3(side * 1.31, 0.48 + cos(angle) * 0.47, axle_z + sin(angle) * 0.47)
+                pad.rotation.x = angle
+                var pad_mat := StandardMaterial3D.new()
+                pad_mat.albedo_color = Color(0.045, 0.05, 0.052)
+                pad.material_override = pad_mat
+                add_child(pad)
+
+    # Nervuras e travessas internas da caçamba basculante.
+    for side in [-1.0, 1.0]:
+        for rib in range(5):
+            _bed_part(Vector3(side * 1.00, 0.29, -0.88 + float(rib) * 0.46), Vector3(0.055, 0.16, 0.055), Color(0.12, 0.22, 0.29))
+        _bed_part(Vector3(side * 1.10, 0.58, 0.0), Vector3(0.045, 0.08, 2.30), Color(0.42, 0.46, 0.48))
+    for rib in range(6):
+        _bed_part(Vector3(0, 0.30, -0.98 + float(rib) * 0.39), Vector3(1.92, 0.045, 0.045), Color(0.15, 0.18, 0.20))
+    # Dobradiças traseiras e placas refletivas.
+    for side in [-1.0, 1.0]:
+        _detail_cylinder(Vector3(side * 0.92, 0.82, 2.22), 0.13, 0.18, Color(0.46, 0.49, 0.50), Vector3(0, 0, 90))
+        _detail_part(Vector3(side * 1.18, 0.92, 2.30), Vector3(0.08, 0.16, 0.26), Color(0.92, 0.18, 0.045))
+
+func _detail_part(pos: Vector3, size: Vector3, tint: Color, material_override: Material = null) -> MeshInstance3D:
+    var node := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    node.mesh = mesh
+    node.position = pos
+    if material_override != null:
+        node.material_override = material_override
+    else:
+        var mat := StandardMaterial3D.new()
+        mat.albedo_color = tint
+        mat.roughness = 0.78
+        node.material_override = mat
+    add_child(node)
+    return node
+
+func _detail_cylinder(pos: Vector3, radius: float, height: float, tint: Color, rotation_degrees: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+    var node := MeshInstance3D.new()
+    var mesh := CylinderMesh.new()
+    mesh.top_radius = radius
+    mesh.bottom_radius = radius
+    mesh.height = height
+    node.mesh = mesh
+    node.position = pos
+    node.rotation_degrees = rotation_degrees
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = tint
+    mat.metallic = 0.24
+    mat.roughness = 0.72
+    node.material_override = mat
+    add_child(node)
+    return node
 
 func animate_drive(throttle_input: float, steering_input: float, delta: float) -> void:
     var rolling_speed := -throttle_input * 5.5 * delta
