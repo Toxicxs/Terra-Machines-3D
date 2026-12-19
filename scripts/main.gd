@@ -1884,7 +1884,7 @@ func _build_hud() -> void:
     root.add_child(enter_button)
 
     camera_button = Button.new()
-    camera_button.text = "CÂMERA: EXTERNA"
+    camera_button.text = "CÂMERA: CABINE" if camera_cockpit_view else ("CÂMERA: PRÓXIMA" if camera_close_view else "CÂMERA: EXTERNA")
     camera_button.anchor_left = 1.0
     camera_button.anchor_top = 0.0
     camera_button.anchor_right = 1.0
