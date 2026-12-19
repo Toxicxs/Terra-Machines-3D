@@ -811,6 +811,51 @@ func _build_terrain_details() -> void:
         mound.material_override = soil_detail
         add_child(mound)
 
+    # Pedras maiores e fragmentos angulosos nas bordas, com escala e rotação variadas.
+    for i in range(34):
+        var rock := MeshInstance3D.new()
+        var rock_mesh := SphereMesh.new()
+        rock_mesh.radius = 0.42
+        rock_mesh.height = 0.68
+        rock.mesh = rock_mesh
+        var angle := float(i) * 2.399
+        var radius := 25.0 + float((i * 11) % 130) * 0.085
+        var px := cos(angle) * radius
+        var pz := sin(angle) * radius
+        rock.position = Vector3(px, 0.12, pz)
+        rock.scale = Vector3(0.55 + float(i % 4) * 0.18,
+            0.38 + float(i % 3) * 0.13, 0.48 + float(i % 5) * 0.12)
+        rock.rotation_degrees = Vector3(float((i * 17) % 25), float((i * 43) % 180), float((i * 29) % 30) - 15.0)
+        var rock_mat := StandardMaterial3D.new()
+        rock_mat.albedo_color = Color(0.25 + float(i % 4) * 0.035,
+            0.22 + float(i % 3) * 0.028, 0.18 + float(i % 2) * 0.025)
+        rock_mat.roughness = 1.0
+        rock_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        rock.material_override = rock_mat
+        add_child(rock)
+    # Fragmentos de terra e cascalho em pequenos agrupamentos fora das rotas.
+    for i in range(48):
+        var cluster_angle := float(i) * 2.17
+        var cluster_radius := 22.5 + float((i * 7) % 145) * 0.09
+        var center := Vector3(cos(cluster_angle) * cluster_radius, 0.035,
+            sin(cluster_angle) * cluster_radius)
+        for piece in range(3):
+            var clod := MeshInstance3D.new()
+            var clod_mesh := SphereMesh.new()
+            clod_mesh.radius = 0.16
+            clod_mesh.height = 0.18
+            clod.mesh = clod_mesh
+            clod.position = center + Vector3(float(piece - 1) * 0.19, 0.0,
+                float((i + piece) % 3 - 1) * 0.16)
+            clod.scale = Vector3(0.8 + float((i + piece) % 3) * 0.25,
+                0.45 + float(piece % 2) * 0.25, 0.75 + float(i % 2) * 0.25)
+            var clod_mat := StandardMaterial3D.new()
+            clod_mat.albedo_color = Color(0.37 + float((i + piece) % 3) * 0.025, 0.27, 0.18)
+            clod_mat.roughness = 1.0
+            clod_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+            clod.material_override = clod_mat
+            add_child(clod)
+
 func _build_compacted_routes() -> void:
     var route_segments := [
         [Vector3(0, 0, 4), Vector3(9, 0, 9), 5.2],
@@ -1908,6 +1953,117 @@ func _build_player() -> void:
         shoulder.position = Vector3(side * 0.38, 1.48, 0)
         shoulder.material_override = workwear
         player_body.add_child(shoulder)
+
+    # Acabamento de uniforme: gola, cinto, joelheiras, costuras e acessórios de segurança.
+    var dark_fabric := StandardMaterial3D.new()
+    dark_fabric.albedo_color = Color(0.075, 0.105, 0.13)
+    dark_fabric.roughness = 0.94
+    dark_fabric.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+    var seam_mat := StandardMaterial3D.new()
+    seam_mat.albedo_color = Color(0.98, 0.69, 0.16)
+    seam_mat.roughness = 0.8
+    for side in [-1.0, 1.0]:
+        # Joelheiras e faixas refletivas nas pernas.
+        var knee_pad := MeshInstance3D.new()
+        var knee_mesh := SphereMesh.new()
+        knee_mesh.radius = 0.17
+        knee_mesh.height = 0.19
+        knee_pad.mesh = knee_mesh
+        knee_pad.scale = Vector3(1.0, 0.72, 0.55)
+        knee_pad.position = Vector3(side * 0.17, 0.43, -0.12)
+        knee_pad.material_override = dark_fabric
+        player_body.add_child(knee_pad)
+        var trouser_band := MeshInstance3D.new()
+        var band_shape := BoxMesh.new()
+        band_shape.size = Vector3(0.25, 0.045, 0.035)
+        trouser_band.mesh = band_shape
+        trouser_band.position = Vector3(side * 0.17, 0.27, -0.13)
+        trouser_band.material_override = reflective
+        player_body.add_child(trouser_band)
+        # Solas robustas e biqueiras dos calçados.
+        var sole := MeshInstance3D.new()
+        var sole_mesh := BoxMesh.new()
+        sole_mesh.size = Vector3(0.29, 0.055, 0.40)
+        sole.mesh = sole_mesh
+        sole.position = Vector3(side * 0.17, 0.045, -0.07)
+        sole.material_override = dark_fabric
+        player_body.add_child(sole)
+        var toe_cap := MeshInstance3D.new()
+        var toe_mesh := SphereMesh.new()
+        toe_mesh.radius = 0.12
+        toe_mesh.height = 0.12
+        toe_cap.mesh = toe_mesh
+        toe_cap.scale = Vector3(1.12, 0.72, 0.72)
+        toe_cap.position = Vector3(side * 0.17, 0.15, -0.22)
+        toe_cap.material_override = boot_mat
+        player_body.add_child(toe_cap)
+        # Reforço de cotovelo e faixa de identificação no ombro.
+        var shoulder_patch := MeshInstance3D.new()
+        var patch_mesh := BoxMesh.new()
+        patch_mesh.size = Vector3(0.035, 0.16, 0.13)
+        shoulder_patch.mesh = patch_mesh
+        shoulder_patch.position = Vector3(side * 0.49, 1.50, -0.085)
+        shoulder_patch.material_override = reflective
+        player_body.add_child(shoulder_patch)
+        var glove_cuff := MeshInstance3D.new()
+        var cuff_mesh := CylinderMesh.new()
+        cuff_mesh.top_radius = 0.095
+        cuff_mesh.bottom_radius = 0.095
+        cuff_mesh.height = 0.075
+        glove_cuff.mesh = cuff_mesh
+        glove_cuff.position = Vector3(side * 0.39, 0.84, -0.015)
+        glove_cuff.material_override = seam_mat
+        player_body.add_child(glove_cuff)
+    # Cinto de ferramentas e fivela frontal.
+    var belt := MeshInstance3D.new()
+    var belt_mesh := BoxMesh.new()
+    belt_mesh.size = Vector3(0.57, 0.10, 0.34)
+    belt.mesh = belt_mesh
+    belt.position = Vector3(0, 0.91, -0.015)
+    belt.material_override = dark_fabric
+    player_body.add_child(belt)
+    var buckle := MeshInstance3D.new()
+    var buckle_mesh := BoxMesh.new()
+    buckle_mesh.size = Vector3(0.105, 0.075, 0.025)
+    buckle.mesh = buckle_mesh
+    buckle.position = Vector3(0, 0.92, -0.19)
+    buckle.material_override = seam_mat
+    player_body.add_child(buckle)
+    # Gola, costuras do colete e rádio preso ao peito.
+    var collar := MeshInstance3D.new()
+    var collar_mesh := CylinderMesh.new()
+    collar_mesh.top_radius = 0.115
+    collar_mesh.bottom_radius = 0.17
+    collar_mesh.height = 0.12
+    collar.mesh = collar_mesh
+    collar.position = Vector3(0, 1.61, 0)
+    collar.material_override = dark_fabric
+    player_body.add_child(collar)
+    var radio := MeshInstance3D.new()
+    var radio_mesh := BoxMesh.new()
+    radio_mesh.size = Vector3(0.095, 0.18, 0.055)
+    radio.mesh = radio_mesh
+    radio.position = Vector3(-0.20, 1.36, -0.19)
+    radio.material_override = dark_fabric
+    player_body.add_child(radio)
+    var radio_antenna := MeshInstance3D.new()
+    var antenna_mesh := CylinderMesh.new()
+    antenna_mesh.top_radius = 0.008
+    antenna_mesh.bottom_radius = 0.012
+    antenna_mesh.height = 0.12
+    radio_antenna.mesh = antenna_mesh
+    radio_antenna.position = Vector3(-0.22, 1.51, -0.19)
+    radio_antenna.material_override = dark_fabric
+    player_body.add_child(radio_antenna)
+    # Jugular simples para o capacete, mantendo o visual cartunesco.
+    var helmet_strap := MeshInstance3D.new()
+    var strap_mesh := BoxMesh.new()
+    strap_mesh.size = Vector3(0.025, 0.20, 0.025)
+    helmet_strap.mesh = strap_mesh
+    helmet_strap.position = Vector3(0.16, 1.91, -0.02)
+    helmet_strap.rotation_degrees.z = -24.0
+    helmet_strap.material_override = dark_fabric
+    player_body.add_child(helmet_strap)
 
     var collision := CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
