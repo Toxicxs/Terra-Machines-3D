@@ -1306,6 +1306,8 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> CharacterBo
                 var rubber := StandardMaterial3D.new()
                 rubber.albedo_color = Color(0.045, 0.05, 0.05)
                 wheel.material_override = rubber
+                wheel.set_meta("rolling_wheel", true)
+                wheel.set_meta("steering_wheel", z < 0.0)
                 vehicle.add_child(wheel)
     elif kind == 1:
         _vehicle_part(vehicle, Vector3(0, 0.85, 0), Vector3(2.15, 0.75, 3.5), yellow)
@@ -1324,6 +1326,7 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> CharacterBo
         steel.metallic = 0.62
         steel.roughness = 0.38
         drum.material_override = steel
+        drum.set_meta("rolling_wheel", true)
         vehicle.add_child(drum)
         for side in [-1.0, 1.0]:
             var rear_wheel := MeshInstance3D.new()
@@ -1335,6 +1338,7 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> CharacterBo
             rear_wheel.position = Vector3(side * 1.08, 0.52, -1.15)
             rear_wheel.rotation_degrees.z = 90
             rear_wheel.material_override = steel
+            rear_wheel.set_meta("rolling_wheel", true)
             vehicle.add_child(rear_wheel)
     else:
         _vehicle_part(vehicle, Vector3(0, 1.05, 0.35), Vector3(2.7, 1.0, 4.3), Color(0.72, 0.28, 0.12))
@@ -1354,9 +1358,19 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> CharacterBo
                 var rubber := StandardMaterial3D.new()
                 rubber.albedo_color = Color(0.045, 0.05, 0.05)
                 wheel.material_override = rubber
+                wheel.set_meta("rolling_wheel", true)
                 vehicle.add_child(wheel)
     return vehicle
 
+
+func _animate_fleet_wheels(vehicle: CharacterBody3D, drive: float, steering: float, delta: float) -> void:
+    # Rodas e tambor acompanham a velocidade real aplicada ao corpo físico.
+    var roll_amount := -drive * 5.2 * delta
+    for child in vehicle.get_children():
+        if child is MeshInstance3D and child.has_meta("rolling_wheel"):
+            child.rotate_object_local(Vector3.RIGHT, roll_amount)
+            if child.has_meta("steering_wheel") and bool(child.get_meta("steering_wheel")):
+                child.rotation.y = lerpf(child.rotation.y, steering * 0.28, clampf(delta * 6.0, 0.0, 1.0))
 
 func _make_limb(parent: Node3D, limb_name: String, length: float, radius: float, tint: Color) -> MeshInstance3D:
     var limb := MeshInstance3D.new()
@@ -2199,6 +2213,7 @@ func _process(delta: float) -> void:
             if not mobile_vehicle.is_on_floor():
                 mobile_vehicle.velocity.y -= 22.0 * delta
             mobile_vehicle.move_and_slide()
+            _animate_fleet_wheels(mobile_vehicle, applied_drive, applied_turn, delta)
         else:
             if active_machine != excavator:
                 active_machine.rotate_y(-applied_turn * 1.15 * delta * (1.0 if applied_drive >= 0.0 else -1.0))
