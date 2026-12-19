@@ -236,7 +236,7 @@ func _build_world() -> void:
     environment.tonemap_white = 1.15
     environment.fog_enabled = true
     environment.fog_light_color = Color(0.67, 0.79, 0.91)
-    environment.fog_density = 0.0018
+    environment.fog_density = 0.00085
     env.environment = environment
     add_child(env)
     var sun := DirectionalLight3D.new()
@@ -262,7 +262,7 @@ func _build_world() -> void:
     add_child(moon_visual)
     var ground := MeshInstance3D.new()
     var plane := PlaneMesh.new()
-    plane.size = Vector2(180, 180)
+    plane.size = Vector2(520, 520)
     ground.mesh = plane
     ground.position.y = -0.15
     var soil := StandardMaterial3D.new()
@@ -275,7 +275,7 @@ func _build_world() -> void:
     var floor_body := StaticBody3D.new()
     var collision := CollisionShape3D.new()
     var shape := BoxShape3D.new()
-    shape.size = Vector3(180, 0.3, 180)
+    shape.size = Vector3(520, 0.3, 520)
     collision.shape = shape
     collision.position.y = -0.15
     floor_body.add_child(collision)
@@ -308,52 +308,146 @@ func _build_world() -> void:
     _build_ground_surface_details()
     _build_weather_objects()
     _build_mud_areas()
+    _build_expanded_world()
+
+func _build_expanded_world() -> void:
+    # Mundo aberto: quatro regiões de trabalho ligadas por estradas largas.
+    var road_color := Color(0.32, 0.235, 0.155)
+    var road_links := [
+        [Vector3(0, 0, 8), Vector3(0, 0, -112), 12.0],
+        [Vector3(0, 0, -112), Vector3(112, 0, -178), 11.0],
+        [Vector3(0, 0, 8), Vector3(112, 0, 118), 12.0],
+        [Vector3(112, 0, 118), Vector3(178, 0, 178), 10.0],
+        [Vector3(0, 0, 8), Vector3(-118, 0, 118), 12.0],
+        [Vector3(-118, 0, 118), Vector3(-180, 0, 178), 10.0],
+        [Vector3(0, 0, -112), Vector3(-118, 0, -178), 11.0],
+        [Vector3(-118, 0, -178), Vector3(-178, 0, -178), 10.0]
+    ]
+    for link in road_links:
+        _make_compacted_strip(link[0], link[1], link[2], road_color)
+        var direction: Vector3 = (link[1] - link[0]).normalized()
+        var side := Vector3(direction.z, 0.0, -direction.x)
+        for edge in [-1.0, 1.0]:
+            var shoulder := _make_box("OpenWorldRoadShoulder", (link[0] + link[1]) * 0.5 + side * edge * (link[2] * 0.58) + Vector3(0, -0.025, 0), Vector3(1.2, 0.12, (link[1] - link[0]).length()), Color(0.43, 0.31, 0.19))
+            shoulder.rotation.y = atan2(direction.x, direction.z)
+        for rut_side in [-1.0, 1.0]:
+            var rut := _make_box("OpenWorldRoadRut", (link[0] + link[1]) * 0.5 + side * rut_side * link[2] * 0.24 + Vector3(0, 0.028, 0), Vector3(0.24, 0.025, (link[1] - link[0]).length() * 0.94), Color(0.21, 0.15, 0.095))
+            rut.rotation.y = atan2(direction.x, direction.z)
+
+    # Pedreira ao norte: cava em níveis, pilhas de brita e área de carga.
+    _make_box("QuarryWorkPad", Vector3(145, -0.01, -155), Vector3(118, 0.16, 92), Color(0.42, 0.32, 0.22))
+    for level in range(3):
+        var radius := 25.0 + float(level) * 11.0
+        var terrace := MeshInstance3D.new()
+        var terrace_mesh := CylinderMesh.new()
+        terrace_mesh.top_radius = radius
+        terrace_mesh.bottom_radius = radius + 5.0
+        terrace_mesh.height = 1.1
+        terrace.mesh = terrace_mesh
+        terrace.position = Vector3(145, -0.38 - float(level) * 0.72, -155)
+        var terrace_mat := StandardMaterial3D.new()
+        terrace_mat.albedo_color = Color(0.48 - float(level) * 0.045, 0.34 - float(level) * 0.035, 0.22 - float(level) * 0.025)
+        terrace_mat.roughness = 1.0
+        terrace_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        terrace.material_override = terrace_mat
+        add_child(terrace)
+    for i in range(9):
+        var stock := MeshInstance3D.new()
+        var stock_mesh := SphereMesh.new()
+        stock_mesh.radius = 1.0
+        stock_mesh.height = 1.35
+        stock.mesh = stock_mesh
+        stock.position = Vector3(112.0 + float(i % 3) * 18.0, 0.0, -190.0 + float(i / 3) * 17.0)
+        stock.scale = Vector3(7.0 + float(i % 3) * 1.8, 2.1, 5.0 + float(i % 2) * 1.4)
+        var stock_mat := StandardMaterial3D.new()
+        stock_mat.albedo_color = [Color(0.48,0.43,0.36), Color(0.38,0.35,0.30), Color(0.56,0.46,0.31)][i % 3]
+        stock_mat.roughness = 1.0
+        stock_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        stock.material_override = stock_mat
+        add_child(stock)
+    _make_box("QuarryCrusherBuilding", Vector3(192, 4.0, -144), Vector3(20, 8, 17), Color(0.28, 0.34, 0.36))
+    _make_box("QuarryCrusherRoof", Vector3(192, 8.15, -144), Vector3(22, 0.5, 19), Color(0.88, 0.55, 0.12))
+    _make_box("QuarryConveyor", Vector3(172, 5.0, -158), Vector3(28, 0.65, 2.0), Color(0.19, 0.22, 0.23))
+
+    # Pátio logístico a leste: galpão, contêineres e baias de material.
+    _make_box("LogisticsWarehouse", Vector3(164, 3.5, 145), Vector3(48, 7, 30), Color(0.29, 0.36, 0.39))
+    _make_box("LogisticsRoof", Vector3(164, 7.1, 145), Vector3(50, 0.35, 32), Color(0.84, 0.55, 0.14))
+    for i in range(5):
+        var cx := 126.0 + float(i) * 18.0
+        _make_box("CargoContainer", Vector3(cx, 1.45, 112), Vector3(15.5, 2.9, 7.0), Color(0.18 + float(i % 2) * 0.08, 0.34, 0.39))
+        for rib in range(8):
+            _make_box("ContainerRib", Vector3(cx - 7.0 + float(rib) * 2.0, 1.45, 108.38), Vector3(0.10, 2.55, 0.08), Color(0.48, 0.57, 0.58))
+    for i in range(4):
+        _make_box("StorageBay", Vector3(128 + float(i) * 20.0, 0.45, 180), Vector3(15, 0.9, 12), Color(0.47, 0.37, 0.25))
+
+    # Segunda frente de obras a oeste: fundações, estruturas e solo preparado.
+    _make_box("RemoteConstructionPad", Vector3(-150, 0.02, 150), Vector3(100, 0.16, 82), Color(0.46, 0.34, 0.23))
+    for i in range(4):
+        var fx := -185.0 + float(i) * 22.0
+        _make_box("BuildingFoundation", Vector3(fx, 0.34, 145), Vector3(16, 0.65, 19), Color(0.48, 0.49, 0.46))
+        for post_x in [-6.5, 6.5]:
+            for post_z in [-7.5, 7.5]:
+                _make_box("RebarColumn", Vector3(fx + post_x, 2.3, 145 + post_z), Vector3(0.32, 4.0, 0.32), Color(0.35, 0.38, 0.38))
+    _make_box("RemoteSiteOffice", Vector3(-178, 1.7, 198), Vector3(20, 3.4, 9), Color(0.76, 0.64, 0.40))
+    _make_box("RemoteSiteOfficeRoof", Vector3(-178, 3.48, 198), Vector3(20.8, 0.25, 9.8), Color(0.20, 0.29, 0.33))
+
+    # Área de mata e trilhas ao noroeste para dar escala e exploração ao mapa.
+    for i in range(58):
+        var angle := float(i) * 2.399
+        var radius := 92.0 + float((i * 17) % 88)
+        var tree_pos := Vector3(-145.0 + cos(angle) * radius * 0.62, 0.0, -145.0 + sin(angle) * radius * 0.58)
+        if absf(tree_pos.x) > 238.0 or absf(tree_pos.z) > 238.0:
+            continue
+        var trunk := MeshInstance3D.new()
+        var trunk_mesh := CylinderMesh.new()
+        trunk_mesh.top_radius = 0.28
+        trunk_mesh.bottom_radius = 0.42
+        trunk_mesh.height = 3.2 + float(i % 4) * 0.35
+        trunk.mesh = trunk_mesh
+        trunk.position = tree_pos + Vector3(0, trunk_mesh.height * 0.5, 0)
+        var bark := StandardMaterial3D.new()
+        bark.albedo_color = Color(0.25, 0.17, 0.11)
+        bark.roughness = 1.0
+        trunk.material_override = bark
+        add_child(trunk)
+        var crown := MeshInstance3D.new()
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = 2.8 + float(i % 3) * 0.45
+        crown_mesh.height = 5.0 + float(i % 3) * 0.55
+        crown.mesh = crown_mesh
+        crown.position = tree_pos + Vector3(0, trunk_mesh.height + 1.6, 0)
+        crown.scale = Vector3(1.0, 0.9, 1.0)
+        var leaves := StandardMaterial3D.new()
+        leaves.albedo_color = Color(0.16 + float(i % 3) * 0.035, 0.36 + float(i % 4) * 0.035, 0.14)
+        leaves.roughness = 1.0
+        leaves.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        crown.material_override = leaves
+        add_child(crown)
+
+    # Placas e postes nas estradas distantes.
+    for i in range(16):
+        var sign_x := -210.0 + float(i % 8) * 60.0
+        var sign_z := -218.0 + float(i / 8) * 420.0
+        _make_box("OpenWorldRoadSignPost", Vector3(sign_x, 1.5, sign_z), Vector3(0.22, 3.0, 0.22), Color(0.20, 0.23, 0.24))
+        _make_box("OpenWorldRoadSign", Vector3(sign_x, 2.65, sign_z), Vector3(2.6, 1.1, 0.14), Color(0.88, 0.61, 0.14))
 
 func _build_perimeter_fences() -> void:
+    # Limite visual distante do mundo aberto, não cerca o canteiro central.
     var fence_mat := Color(0.28, 0.31, 0.32)
-    for x in range(-40, 41, 5):
-        _make_box("FencePost", Vector3(float(x), 1.0, -39.0), Vector3(0.18, 2.0, 0.18), fence_mat)
-        _make_box("FencePost", Vector3(float(x), 1.0, 39.0), Vector3(0.18, 2.0, 0.18), fence_mat)
-    for z in range(-34, 35, 5):
-        _make_box("FencePost", Vector3(-41.0, 1.0, float(z)), Vector3(0.18, 2.0, 0.18), fence_mat)
-        _make_box("FencePost", Vector3(41.0, 1.0, float(z)), Vector3(0.18, 2.0, 0.18), fence_mat)
-    for x in range(-40, 40, 5):
+    for x in range(-240, 241, 10):
+        _make_box("WorldBoundaryPost", Vector3(float(x), 1.0, -239.0), Vector3(0.18, 2.0, 0.18), fence_mat)
+        _make_box("WorldBoundaryPost", Vector3(float(x), 1.0, 239.0), Vector3(0.18, 2.0, 0.18), fence_mat)
+    for z in range(-230, 231, 10):
+        _make_box("WorldBoundaryPost", Vector3(-239.0, 1.0, float(z)), Vector3(0.18, 2.0, 0.18), fence_mat)
+        _make_box("WorldBoundaryPost", Vector3(239.0, 1.0, float(z)), Vector3(0.18, 2.0, 0.18), fence_mat)
+    for x in range(-240, 240, 10):
         for y in [0.55, 1.45]:
-            _make_box("FenceRail", Vector3(float(x) + 2.5, y, -39.0), Vector3(5.0, 0.12, 0.12), fence_mat)
-            _make_box("FenceRail", Vector3(float(x) + 2.5, y, 39.0), Vector3(5.0, 0.12, 0.12), fence_mat)
-    for z in range(-34, 34, 5):
+            _make_box("WorldBoundaryRail", Vector3(float(x) + 5.0, y, -239.0), Vector3(10.0, 0.12, 0.12), fence_mat)
+            _make_box("WorldBoundaryRail", Vector3(float(x) + 5.0, y, 239.0), Vector3(10.0, 0.12, 0.12), fence_mat)
+    for z in range(-230, 230, 10):
         for y in [0.55, 1.45]:
-            _make_box("FenceRail", Vector3(-41.0, y, float(z) + 2.5), Vector3(0.12, 0.12, 5.0), fence_mat)
-            _make_box("FenceRail", Vector3(41.0, y, float(z) + 2.5), Vector3(0.12, 0.12, 5.0), fence_mat)
-
-    # Bases de concreto, chapas refletivas e travessas diagonais nos postes.
-    var concrete_mat := Color(0.34, 0.35, 0.34)
-    var reflector_mat := Color(0.95, 0.63, 0.12)
-    for x in range(-40, 41, 5):
-        for z_side in [-39.0, 39.0]:
-            _make_box("FenceConcreteFoot", Vector3(float(x), 0.18, z_side),
-                Vector3(0.52, 0.36, 0.52), concrete_mat)
-            _make_box("FencePostCap", Vector3(float(x), 2.06, z_side),
-                Vector3(0.27, 0.12, 0.27), Color(0.16, 0.18, 0.19))
-            if x % 10 == 0:
-                _make_box("FenceReflector", Vector3(float(x), 1.72, z_side + (0.11 if z_side < 0.0 else -0.11)),
-                    Vector3(0.13, 0.24, 0.035), reflector_mat)
-    for z in range(-34, 35, 5):
-        for x_side in [-41.0, 41.0]:
-            _make_box("FenceConcreteFoot", Vector3(x_side, 0.18, float(z)),
-                Vector3(0.52, 0.36, 0.52), concrete_mat)
-            _make_box("FencePostCap", Vector3(x_side, 2.06, float(z)),
-                Vector3(0.27, 0.12, 0.27), Color(0.16, 0.18, 0.19))
-            if z % 10 == 0:
-                _make_box("FenceReflector", Vector3(x_side + (0.11 if x_side < 0.0 else -0.11), 1.72, float(z)),
-                    Vector3(0.035, 0.24, 0.13), reflector_mat)
-    # Contraventamentos discretos para reforçar visualmente os cantos da cerca.
-    for corner_x in [-41.0, 41.0]:
-        for corner_z in [-39.0, 39.0]:
-            var brace := _make_box("FenceCornerBrace",
-                Vector3(corner_x * 0.97, 1.0, corner_z * 0.97),
-                Vector3(0.14, 1.25, 0.14), Color(0.22, 0.25, 0.26))
-            brace.rotation_degrees.z = 24.0 if corner_x < 0.0 else -24.0
+            _make_box("WorldBoundaryRail", Vector3(-239.0, y, float(z) + 5.0), Vector3(0.12, 0.12, 10.0), fence_mat)
+            _make_box("WorldBoundaryRail", Vector3(239.0, y, float(z) + 5.0), Vector3(0.12, 0.12, 10.0), fence_mat)
 
 func _build_vegetation() -> void:
     var tree_positions := [Vector3(-34, 0, -29), Vector3(-36, 0, 27), Vector3(34, 0, -31), Vector3(36, 0, 29), Vector3(-25, 0, 35), Vector3(24, 0, 35)]
@@ -2278,7 +2372,7 @@ func _build_camera() -> void:
     follow_camera.current = true
     follow_camera.fov = 68.0
     follow_camera.near = 0.1
-    follow_camera.far = 260.0
+    follow_camera.far = 620.0
     add_child(follow_camera)
     if player != null:
         follow_camera.global_position = player.global_position + Vector3(0, 2.8, 5.2)
