@@ -1228,6 +1228,32 @@ func _build_equipment() -> void:
     _decorate_heavy_vehicle(articulated_truck, 2.7, 4.3, 2.55)
     _decorate_heavy_vehicle(backhoe, 2.35, 3.9, 2.12)
 
+    # Colisões físicas para toda a frota que ainda usa Node3D como raiz.
+    # O trator principal já possui CharacterBody3D e colisão própria.
+    _add_vehicle_collision(excavator, Vector3(3.8, 3.5, 4.8), Vector3(0.0, 1.75, 0.0))
+    _add_vehicle_collision(truck, Vector3(3.2, 3.2, 6.0), Vector3(0.0, 1.6, 0.0))
+    _add_vehicle_collision(loader, Vector3(2.9, 3.0, 4.5), Vector3(0.0, 1.5, 0.0))
+    _add_vehicle_collision(service_truck, Vector3(2.9, 3.2, 5.4), Vector3(0.0, 1.6, 0.0))
+    _add_vehicle_collision(grader, Vector3(3.0, 3.0, 5.0), Vector3(0.0, 1.5, 0.0))
+    _add_vehicle_collision(roller, Vector3(2.9, 3.0, 4.8), Vector3(0.0, 1.5, 0.0))
+    _add_vehicle_collision(articulated_truck, Vector3(3.5, 3.6, 6.2), Vector3(0.0, 1.8, 0.0))
+    _add_vehicle_collision(backhoe, Vector3(3.1, 3.2, 5.0), Vector3(0.0, 1.6, 0.0))
+
+func _add_vehicle_collision(vehicle: Node3D, dimensions: Vector3, center: Vector3) -> void:
+    if vehicle == null:
+        return
+    var obstacle := StaticBody3D.new()
+    obstacle.name = "VehicleCollisionBody"
+    obstacle.collision_layer = 1
+    obstacle.collision_mask = 1
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = dimensions
+    collision.shape = shape
+    collision.position = center
+    obstacle.add_child(collision)
+    vehicle.add_child(obstacle)
+
 func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
     var vehicle := Node3D.new()
     vehicle.name = label
@@ -2360,7 +2386,8 @@ func _toggle_vehicle_entry() -> void:
         elif nearest == backhoe:
             _select_machine(8)
         var entry_side := -1.0 if nearest == excavator or nearest == loader else 1.0
-        var entry_offset := nearest.global_transform.basis.x * entry_side * 1.45 + nearest.global_transform.basis.z * 0.45
+        # Mantém o operador fora do volume físico da máquina antes de ocultá-lo na cabine.
+        var entry_offset := nearest.global_transform.basis.x * entry_side * 2.35 + nearest.global_transform.basis.z * 0.45
         player.global_position = nearest.global_position + entry_offset + Vector3(0, 0.08, 0)
         player.rotation.y = nearest.global_rotation.y + (PI * 0.5 * entry_side)
         on_foot = false
