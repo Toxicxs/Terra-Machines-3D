@@ -57,6 +57,87 @@ func _ready() -> void:
             if z < 0.0:
                 front_wheels.append(wheel)
 
+    # Cabine com vidros, molduras, para-brisa e detalhes de acesso.
+    var cab_glass := StandardMaterial3D.new()
+    cab_glass.albedo_color = Color(0.10, 0.28, 0.36, 0.72)
+    cab_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    cab_glass.metallic = 0.12
+    cab_glass.roughness = 0.24
+    var windshield := MeshInstance3D.new()
+    var windshield_mesh := BoxMesh.new()
+    windshield_mesh.size = Vector3(1.92, 0.62, 0.035)
+    windshield.mesh = windshield_mesh
+    windshield.position = Vector3(0, 1.58, 1.92)
+    windshield.material_override = cab_glass
+    add_child(windshield)
+    var rear_window := MeshInstance3D.new()
+    var rear_mesh := BoxMesh.new()
+    rear_mesh.size = Vector3(1.62, 0.48, 0.03)
+    rear_window.mesh = rear_mesh
+    rear_window.position = Vector3(0, 1.62, -0.62)
+    rear_window.material_override = cab_glass
+    add_child(rear_window)
+    for side in [-1.0, 1.0]:
+        var side_window := MeshInstance3D.new()
+        var side_mesh := BoxMesh.new()
+        side_mesh.size = Vector3(0.035, 0.58, 1.02)
+        side_window.mesh = side_mesh
+        side_window.position = Vector3(side * 1.19, 1.58, 0.72)
+        side_window.material_override = cab_glass
+        add_child(side_window)
+        _part(Vector3(side * 1.30, 1.22, 1.25), Vector3(0.06, 0.48, 0.08), Color(0.16, 0.18, 0.19))
+        _part(Vector3(side * 1.39, 1.48, 1.25), Vector3(0.22, 0.18, 0.10), Color(0.12, 0.14, 0.15))
+        _part(Vector3(side * 1.18, 0.48, 0.80), Vector3(0.42, 0.10, 0.52), Color(0.24, 0.26, 0.27))
+    _part(Vector3(0, 1.98, 0.68), Vector3(2.42, 0.16, 2.45), Color(0.13, 0.29, 0.43))
+    _part(Vector3(0, 0.76, 2.12), Vector3(2.56, 0.30, 0.16), Color(0.13, 0.16, 0.18))
+    _part(Vector3(0, 0.98, 2.14), Vector3(1.10, 0.30, 0.055), Color(0.08, 0.10, 0.11))
+    for grille_index in range(7):
+        _part(Vector3(-0.45 + float(grille_index) * 0.15, 0.98, 2.18),
+            Vector3(0.035, 0.24, 0.025), Color(0.42, 0.45, 0.46))
+    for side in [-1.0, 1.0]:
+        var headlamp := MeshInstance3D.new()
+        var lamp_mesh := BoxMesh.new()
+        lamp_mesh.size = Vector3(0.22, 0.16, 0.08)
+        headlamp.mesh = lamp_mesh
+        headlamp.position = Vector3(side * 0.94, 0.96, 2.16)
+        var lamp_mat := StandardMaterial3D.new()
+        lamp_mat.albedo_color = Color(1.0, 0.82, 0.48)
+        lamp_mat.emission_enabled = true
+        lamp_mat.emission = Color(0.48, 0.28, 0.08)
+        headlamp.material_override = lamp_mat
+        add_child(headlamp)
+    # Aros metálicos e blocos de borracha para dar leitura de pneu industrial.
+    for side in [-1.0, 1.0]:
+        for axle_z in [-1.35, 1.35]:
+            var rim := MeshInstance3D.new()
+            var rim_mesh := CylinderMesh.new()
+            rim_mesh.top_radius = 0.255
+            rim_mesh.bottom_radius = 0.255
+            rim_mesh.height = 0.045
+            rim.mesh = rim_mesh
+            rim.position = Vector3(side * 1.48, 0.48, axle_z)
+            rim.rotation_degrees.z = 90
+            var rim_mat := StandardMaterial3D.new()
+            rim_mat.albedo_color = Color(0.48, 0.51, 0.53)
+            rim_mat.metallic = 0.62
+            rim_mat.roughness = 0.42
+            rim.material_override = rim_mat
+            add_child(rim)
+            for tread_index in range(12):
+                var angle := TAU * float(tread_index) / 12.0
+                var tread := MeshInstance3D.new()
+                var tread_mesh := BoxMesh.new()
+                tread_mesh.size = Vector3(0.34, 0.10, 0.13)
+                tread.mesh = tread_mesh
+                tread.position = Vector3(side * 1.31,
+                    0.48 + cos(angle) * 0.455,
+                    axle_z + sin(angle) * 0.455)
+                tread.rotation.x = -angle
+                var tread_mat := StandardMaterial3D.new()
+                tread_mat.albedo_color = Color(0.035, 0.04, 0.04)
+                tread.material_override = tread_mat
+                add_child(tread)
+
 func animate_drive(throttle_input: float, steering_input: float, delta: float) -> void:
     var rolling_speed := -throttle_input * 5.5 * delta
     for wheel in wheel_nodes:
