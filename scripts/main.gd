@@ -831,13 +831,24 @@ func _build_terrain_details() -> void:
         var width := 2.2 + float((i * 7) % 5) * 0.45
         var height := 0.18 + float((i * 3) % 4) * 0.09
         mound.scale = Vector3(width, height, width * 0.72)
-        mound.position = mound_positions[i] + Vector3(0, -0.06, 0)
+        mound.position = Vector3.ZERO
         var soil_detail := StandardMaterial3D.new()
         soil_detail.albedo_color = Color(0.34 + float(i % 3) * 0.025, 0.255 + float(i % 2) * 0.025, 0.17)
         soil_detail.roughness = 1.0
         soil_detail.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
         mound.material_override = soil_detail
-        add_child(mound)
+        # Montículo com colisão aproximada: o relevo deixa de ser apenas decoração.
+        var mound_body := StaticBody3D.new()
+        mound_body.name = "SoilMoundCollision_%02d" % i
+        mound_body.position = mound_positions[i] + Vector3(0, -0.06, 0)
+        var mound_collision := CollisionShape3D.new()
+        var mound_shape := SphereShape3D.new()
+        mound_shape.radius = 1.0
+        mound_collision.shape = mound_shape
+        mound_collision.scale = mound.scale
+        mound_body.add_child(mound_collision)
+        mound_body.add_child(mound)
+        add_child(mound_body)
 
 func _build_compacted_routes() -> void:
     var route_segments := [
