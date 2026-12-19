@@ -146,6 +146,8 @@ var weather_duration := 80.0
 var weather_rng := RandomNumberGenerator.new()
 var ground_soil_material: StandardMaterial3D
 var exhaust_emitters: Array[CPUParticles3D] = []
+var fleet_light_sets: Array[Dictionary] = []
+var fleet_light_clock := 0.0
 
 func _ready() -> void:
     _build_world()
@@ -154,6 +156,7 @@ func _ready() -> void:
     _build_vehicle()
     _build_equipment()
     _build_exhaust_effects()
+    _build_fleet_lighting()
     _build_player()
     _build_machine_effects()
     machine_audio = AudioScript.new()
@@ -852,6 +855,61 @@ func _update_exhaust_effects(engine_running: bool, throttle_amount: float) -> vo
             emitter.scale_amount_max = 0.26 + load * 0.16
             emitter.color = Color(0.34, 0.35, 0.36, 0.24 + load * 0.13)
             emitter.direction = Vector3(wind_strength * 0.18, 1.0, 0.025)
+
+
+func _build_fleet_lighting() -> void:
+    # Lanternas e indicadores emissivos em toda a frota, sem luzes dinâmicas caras.
+    var vehicles: Array[Node3D] = [machine, excavator, truck, loader, service_truck, grader, roller, articulated_truck, backhoe]
+    for vehicle in vehicles:
+        if vehicle == null:
+            continue
+        var front: Array[StandardMaterial3D] = []
+        var rear: Array[StandardMaterial3D] = []
+        var indicators: Array[StandardMaterial3D] = []
+        for side in [-1.0, 1.0]:
+            var head := _make_vehicle_lamp(vehicle, Vector3(side * 0.92, 1.28, -1.88), Color(1.0, 0.88, 0.62), 0.0)
+            front.append(head)
+            var tail := _make_vehicle_lamp(vehicle, Vector3(side * 0.92, 1.02, 1.86), Color(0.85, 0.035, 0.018), 0.22)
+            rear.append(tail)
+            var signal_lamp := _make_vehicle_lamp(vehicle, Vector3(side * 1.02, 1.20, 1.92), Color(1.0, 0.48, 0.035), 0.0)
+            indicators.append(signal_lamp)
+        fleet_light_sets.append({"front": front, "rear": rear, "indicators": indicators})
+
+func _make_vehicle_lamp(vehicle: Node3D, local_pos: Vector3, tint: Color, glow: float) -> StandardMaterial3D:
+    var lamp := MeshInstance3D.new()
+    lamp.name = "FleetSignalLamp"
+    var sphere := SphereMesh.new()
+    sphere.radius = 0.105
+    sphere.height = 0.21
+    lamp.mesh = sphere
+    lamp.position = local_pos
+    var material := StandardMaterial3D.new()
+    material.albedo_color = tint
+    material.emission_enabled = true
+    material.emission = tint
+    material.emission_energy_multiplier = glow
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    lamp.material_override = material
+    vehicle.add_child(lamp)
+    return material
+
+func _update_fleet_lighting(delta: float, steering: float) -> void:
+    fleet_light_clock += delta
+    var is_night := climate_time_minutes < 360.0 or climate_time_minutes > 1080.0
+    var blink := fposmod(fleet_light_clock, 0.9) < 0.45
+    for light_set in fleet_light_sets:
+        var front: Array = light_set["front"]
+        var rear: Array = light_set["rear"]
+        var indicators: Array = light_set["indicators"]
+        for material in front:
+            material.emission_energy_multiplier = 1.8 if is_night else 0.0
+            material.albedo_color = Color(1.0, 0.88, 0.62) if is_night else Color(0.28, 0.27, 0.23)
+        for material in rear:
+            material.emission_energy_multiplier = 0.48
+        for i in range(indicators.size()):
+            var active_side := (steering < -0.12 and i == 0) or (steering > 0.12 and i == 1)
+            indicators[i].emission_energy_multiplier = 1.7 if active_side and blink else 0.0
+            indicators[i].albedo_color = Color(1.0, 0.48, 0.035) if active_side and blink else Color(0.24, 0.15, 0.055)
 
 func _build_vehicle() -> void:
     machine = VehicleScript.new()
@@ -2035,6 +2093,7 @@ func _process(delta: float) -> void:
     _update_climate(delta)
     _update_weather(delta)
     if on_foot:
+        _update_fleet_lighting(delta, 0.0)
         _update_exhaust_effects(false, 0.0)
         machine_audio.set_engine_state(machine_mode, 0.0, player.global_position, false)
         _process_player_walk(delta)
@@ -2086,6 +2145,7 @@ func _process(delta: float) -> void:
     elif active_machine == backhoe:
         hydraulic_activity = maxf(absf(backhoe_boom_axis), absf(backhoe_bucket_axis))
     machine_audio.set_engine_state(machine_mode, applied_drive, active_machine.global_position, true)
+    _update_fleet_lighting(delta, applied_turn)
     _update_exhaust_effects(true, applied_drive)
     if hydraulic_activity > 0.05:
         machine_audio.play_hydraulic()
