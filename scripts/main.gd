@@ -394,8 +394,9 @@ func _build_vegetation() -> void:
             crown.scale = Vector3(1.0, 0.92, 0.95)
             crown.material_override = leaf_light if crown_index == 3 or crown_index == 4 else leaves
             tree.add_child(crown)
-            if crown_index == 0:
-                wind_nodes.append(crown)
+            # Cada volume da copa reage ao vento com fase própria, evitando
+            # que a árvore pareça uma única esfera rígida.
+            wind_nodes.append(crown)
 
         var trunk_body := StaticBody3D.new()
         trunk_body.name = "TreeTrunkCollision"
@@ -423,6 +424,7 @@ func _build_vegetation() -> void:
         bush_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
         bush.material_override = bush_mat
         add_child(bush)
+        wind_nodes.append(bush)
     for i in range(18):
         var gx := float(((i * 19) % 67) - 33)
         var gz := float(((i * 13) % 65) - 32)
