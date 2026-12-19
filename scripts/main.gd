@@ -2137,7 +2137,7 @@ func _update_vehicle_telemetry(delta: float, drive: float) -> void:
     elif active_machine == service_truck:
         detail += "  •  ÁGUA %d%%" % int(water_level)
     elif active_machine == excavator:
-        detail += "  •  CAÇAMBA %d/5" % excavator.load_units
+        detail += "  •  CAÇAMBA %d/%d" % [excavator.material_units, excavator.max_material]
     elif active_machine == loader:
         detail += "  •  CAÇAMBA %d/8" % loader_bucket_units
     elif active_machine == backhoe:
