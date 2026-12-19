@@ -1802,6 +1802,7 @@ func _build_hud() -> void:
     _add_hud_action(drive_grid, "RÉ", "reverse")
     _add_hud_action(drive_grid, "VIRAR ◀", "steer_left")
     _add_hud_action(drive_grid, "VIRAR ▶", "steer_right")
+    _add_hud_action(drive_grid, "BUZINA", "horn")
 
     var work_panel := PanelContainer.new()
     work_panel.anchor_left = 1.0
@@ -2008,6 +2009,9 @@ func _set_action(action: String, pressed: bool) -> void:
         "reverse": throttle_value = -1.0 if pressed else 0.0
         "steer_left": steering_value = -1.0 if pressed else 0.0
         "steer_right": steering_value = 1.0 if pressed else 0.0
+        "horn":
+            if machine_audio != null:
+                machine_audio.set_horn(pressed and not on_foot)
         "arm_raise": arm_axis = -1.0 if pressed else 0.0
         "arm_lower": arm_axis = 1.0 if pressed else 0.0
         "bucket_curl": bucket_axis = 1.0 if pressed else 0.0
