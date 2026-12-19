@@ -158,6 +158,11 @@ var fleet_light_sets: Array[Dictionary] = []
 var fleet_light_clock := 0.0
 var telemetry_label: Label
 var telemetry_clock := 0.0
+var drive_panel_hud: PanelContainer
+var work_panel_hud: PanelContainer
+var work_grid_hud: GridContainer
+var task_panel_hud: HBoxContainer
+var retro_tasks_hud: HBoxContainer
 
 func _ready() -> void:
     _build_world()
@@ -1889,87 +1894,87 @@ func _build_hud() -> void:
     root.add_child(joystick)
     movement_joystick = joystick
 
-    var drive_panel := PanelContainer.new()
-    drive_panel.anchor_left = 1.0
-    drive_panel.anchor_top = 1.0
-    drive_panel.anchor_right = 1.0
-    drive_panel.anchor_bottom = 1.0
-    drive_panel.offset_left = -190
-    drive_panel.offset_top = -174
-    drive_panel.offset_right = -18
-    drive_panel.offset_bottom = -18
-    drive_panel.add_theme_stylebox_override("panel", _hud_panel_style())
-    root.add_child(drive_panel)
+    drive_panel_hud = PanelContainer.new()
+    drive_panel_hud.anchor_left = 1.0
+    drive_panel_hud.anchor_top = 1.0
+    drive_panel_hud.anchor_right = 1.0
+    drive_panel_hud.anchor_bottom = 1.0
+    drive_panel_hud.offset_left = -190
+    drive_panel_hud.offset_top = -174
+    drive_panel_hud.offset_right = -18
+    drive_panel_hud.offset_bottom = -18
+    drive_panel_hud.add_theme_stylebox_override("panel", _hud_panel_style())
+    root.add_child(drive_panel_hud)
     var drive_grid := GridContainer.new()
     drive_grid.columns = 2
     drive_grid.add_theme_constant_override("h_separation", 6)
     drive_grid.add_theme_constant_override("v_separation", 6)
-    drive_panel.add_child(drive_grid)
+    drive_panel_hud.add_child(drive_grid)
     _add_hud_action(drive_grid, "ACELERAR", "accelerate")
     _add_hud_action(drive_grid, "RÉ", "reverse")
     _add_hud_action(drive_grid, "VIRAR ◀", "steer_left")
     _add_hud_action(drive_grid, "VIRAR ▶", "steer_right")
     _add_hud_action(drive_grid, "BUZINA", "horn")
 
-    var work_panel := PanelContainer.new()
-    work_panel.anchor_left = 1.0
-    work_panel.anchor_top = 0.0
-    work_panel.anchor_right = 1.0
-    work_panel.anchor_bottom = 0.0
-    work_panel.offset_left = -190
-    work_panel.offset_top = 18
-    work_panel.offset_right = -18
-    work_panel.offset_bottom = 168
-    work_panel.add_theme_stylebox_override("panel", _hud_panel_style())
-    root.add_child(work_panel)
-    var work_grid := GridContainer.new()
-    work_grid.columns = 2
-    work_grid.add_theme_constant_override("h_separation", 6)
-    work_grid.add_theme_constant_override("v_separation", 6)
-    work_panel.add_child(work_grid)
-    _add_hud_action(work_grid, "BRAÇO ▲", "arm_raise")
-    _add_hud_action(work_grid, "BRAÇO ▼", "arm_lower")
-    _add_hud_action(work_grid, "CAÇAMBA +", "bucket_curl")
-    _add_hud_action(work_grid, "CAÇAMBA -", "bucket_open")
-    _add_hud_action(work_grid, "LANÇA PÁ ▲", "loader_raise")
-    _add_hud_action(work_grid, "LANÇA PÁ ▼", "loader_lower")
-    _add_hud_action(work_grid, "LÂMINA ▲", "blade_raise")
-    _add_hud_action(work_grid, "LÂMINA ▼", "blade_lower")
-    _add_hud_action(work_grid, "RETRO ▲", "backhoe_raise")
-    _add_hud_action(work_grid, "RETRO ▼", "backhoe_lower")
-    _add_hud_action(work_grid, "RETRO FECHAR", "backhoe_curl")
-    _add_hud_action(work_grid, "RETRO ABRIR", "backhoe_open")
+    work_panel_hud = PanelContainer.new()
+    work_panel_hud.anchor_left = 1.0
+    work_panel_hud.anchor_top = 0.0
+    work_panel_hud.anchor_right = 1.0
+    work_panel_hud.anchor_bottom = 0.0
+    work_panel_hud.offset_left = -190
+    work_panel_hud.offset_top = 18
+    work_panel_hud.offset_right = -18
+    work_panel_hud.offset_bottom = 168
+    work_panel_hud.add_theme_stylebox_override("panel", _hud_panel_style())
+    root.add_child(work_panel_hud)
+    work_grid_hud = GridContainer.new()
+    work_grid_hud.columns = 2
+    work_grid_hud.add_theme_constant_override("h_separation", 6)
+    work_grid_hud.add_theme_constant_override("v_separation", 6)
+    work_panel_hud.add_child(work_grid_hud)
+    _add_hud_action(work_grid_hud, "BRAÇO ▲", "arm_raise")
+    _add_hud_action(work_grid_hud, "BRAÇO ▼", "arm_lower")
+    _add_hud_action(work_grid_hud, "CAÇAMBA +", "bucket_curl")
+    _add_hud_action(work_grid_hud, "CAÇAMBA -", "bucket_open")
+    _add_hud_action(work_grid_hud, "LANÇA PÁ ▲", "loader_raise")
+    _add_hud_action(work_grid_hud, "LANÇA PÁ ▼", "loader_lower")
+    _add_hud_action(work_grid_hud, "LÂMINA ▲", "blade_raise")
+    _add_hud_action(work_grid_hud, "LÂMINA ▼", "blade_lower")
+    _add_hud_action(work_grid_hud, "RETRO ▲", "backhoe_raise")
+    _add_hud_action(work_grid_hud, "RETRO ▼", "backhoe_lower")
+    _add_hud_action(work_grid_hud, "RETRO FECHAR", "backhoe_curl")
+    _add_hud_action(work_grid_hud, "RETRO ABRIR", "backhoe_open")
 
-    var task_panel := HBoxContainer.new()
-    task_panel.anchor_left = 0.5
-    task_panel.anchor_top = 1.0
-    task_panel.anchor_right = 0.5
-    task_panel.anchor_bottom = 1.0
-    task_panel.offset_left = -190
-    task_panel.offset_top = -72
-    task_panel.offset_right = 190
-    task_panel.offset_bottom = -18
-    task_panel.add_theme_constant_override("separation", 6)
-    root.add_child(task_panel)
-    _add_task_button(task_panel, "ESCAVAR", _scoop_material)
-    _add_task_button(task_panel, "DESCARREGAR", _unload_truck_cargo)
-    _add_task_button(task_panel, "PÁ: RECOLHER", _loader_scoop)
-    _add_task_button(task_panel, "ÁGUA", _toggle_water_spray)
+    task_panel_hud = HBoxContainer.new()
+    task_panel_hud.anchor_left = 0.5
+    task_panel_hud.anchor_top = 1.0
+    task_panel_hud.anchor_right = 0.5
+    task_panel_hud.anchor_bottom = 1.0
+    task_panel_hud.offset_left = -190
+    task_panel_hud.offset_top = -72
+    task_panel_hud.offset_right = 190
+    task_panel_hud.offset_bottom = -18
+    task_panel_hud.add_theme_constant_override("separation", 6)
+    root.add_child(task_panel_hud)
+    _add_task_button(task_panel_hud, "ESCAVAR", _scoop_material)
+    _add_task_button(task_panel_hud, "DESCARREGAR", _unload_truck_cargo)
+    _add_task_button(task_panel_hud, "PÁ: RECOLHER", _loader_scoop)
+    _add_task_button(task_panel_hud, "ÁGUA", _toggle_water_spray)
 
-    var retro_tasks := HBoxContainer.new()
-    retro_tasks.anchor_left = 0.5
-    retro_tasks.anchor_top = 1.0
-    retro_tasks.anchor_right = 0.5
-    retro_tasks.anchor_bottom = 1.0
-    retro_tasks.offset_left = -190
-    retro_tasks.offset_top = -130
-    retro_tasks.offset_right = 190
-    retro_tasks.offset_bottom = -78
-    root.add_child(retro_tasks)
-    _add_task_button(retro_tasks, "RETRO: RECOLHER", _backhoe_scoop)
-    _add_task_button(retro_tasks, "RETRO: DESCARREGAR", _backhoe_dump)
-    _add_task_button(retro_tasks, "PÁ: DESCARREGAR", _loader_dump)
-    _add_task_button(retro_tasks, "ENTREGAR", _unload_material)
+    retro_tasks_hud = HBoxContainer.new()
+    retro_tasks_hud.anchor_left = 0.5
+    retro_tasks_hud.anchor_top = 1.0
+    retro_tasks_hud.anchor_right = 0.5
+    retro_tasks_hud.anchor_bottom = 1.0
+    retro_tasks_hud.offset_left = -190
+    retro_tasks_hud.offset_top = -130
+    retro_tasks_hud.offset_right = 190
+    retro_tasks_hud.offset_bottom = -78
+    root.add_child(retro_tasks_hud)
+    _add_task_button(retro_tasks_hud, "RETRO: RECOLHER", _backhoe_scoop)
+    _add_task_button(retro_tasks_hud, "RETRO: DESCARREGAR", _backhoe_dump)
+    _add_task_button(retro_tasks_hud, "PÁ: DESCARREGAR", _loader_dump)
+    _add_task_button(retro_tasks_hud, "ENTREGAR", _unload_material)
     _build_main_menu(root)
 
 func _build_main_menu(root: Control) -> void:
@@ -2216,11 +2221,58 @@ func _style_hud_button(button: Button) -> void:
     button.add_theme_color_override("font_hover_color", Color(1.0, 0.82, 0.35))
     button.add_theme_font_size_override("font_size", 12)
 
+func _update_contextual_hud() -> void:
+    if drive_panel_hud == null or work_panel_hud == null:
+        return
+    drive_panel_hud.visible = not on_foot
+    var has_work_controls := false
+    for control in work_grid_hud.get_children():
+        if not control is Button:
+            continue
+        var action := str(control.get_meta("vehicle_action", ""))
+        var available := false
+        match action:
+            "arm_raise", "arm_lower", "bucket_curl", "bucket_open":
+                available = active_machine == excavator
+            "loader_raise", "loader_lower":
+                available = active_machine == loader
+            "blade_raise", "blade_lower":
+                available = active_machine == machine
+            "backhoe_raise", "backhoe_lower", "backhoe_curl", "backhoe_open":
+                available = active_machine == backhoe
+        control.visible = not on_foot and available
+        has_work_controls = has_work_controls or control.visible
+    work_panel_hud.visible = has_work_controls
+    var task_visible := false
+    for control in task_panel_hud.get_children():
+        var caption := str(control.get_meta("task_caption", ""))
+        var available := false
+        match caption:
+            "ESCAVAR", "DESCARREGAR":
+                available = active_machine == excavator or active_machine == truck
+            "PÁ: RECOLHER", "PÁ: DESCARREGAR":
+                available = active_machine == loader
+            "ÁGUA":
+                available = active_machine == service_truck
+            "ENTREGAR":
+                available = active_machine == truck or active_machine == excavator
+        control.visible = not on_foot and available
+        task_visible = task_visible or control.visible
+    task_panel_hud.visible = task_visible
+    var retro_visible := false
+    for control in retro_tasks_hud.get_children():
+        var caption := str(control.get_meta("task_caption", ""))
+        var available := caption == "RETRO: RECOLHER" or caption == "RETRO: DESCARREGAR"
+        control.visible = not on_foot and active_machine == backhoe and available
+        retro_visible = retro_visible or control.visible
+    retro_tasks_hud.visible = retro_visible
+
 func _add_hud_action(parent: GridContainer, caption: String, action: String) -> void:
     var button := Button.new()
     button.text = caption
     button.custom_minimum_size = Vector2(78, 42)
     _style_hud_button(button)
+    button.set_meta("vehicle_action", action)
     button.button_down.connect(func(): _set_action(action, true))
     button.button_up.connect(func(): _set_action(action, false))
     parent.add_child(button)
@@ -2232,6 +2284,7 @@ func _add_task_button(parent: HBoxContainer, caption: String, callback: Callable
     button.custom_minimum_size = Vector2(0, 46)
     _style_hud_button(button)
     button.pressed.connect(callback)
+    button.set_meta("task_caption", caption)
     parent.add_child(button)
 
 func _add_control_button(caption: String, offset: Vector2, action: String) -> void:
@@ -2243,6 +2296,7 @@ func _add_control_button(caption: String, offset: Vector2, action: String) -> vo
     button.anchor_top = 1.0
     button.anchor_bottom = 1.0
     button.position = offset
+    button.set_meta("vehicle_action", action)
     button.button_down.connect(func(): _set_action(action, true))
     button.button_up.connect(func(): _set_action(action, false))
     hud.add_child(button)
@@ -2308,6 +2362,7 @@ func _update_vehicle_telemetry(delta: float, drive: float) -> void:
     telemetry_label.text = detail
 
 func _process(delta: float) -> void:
+    _update_contextual_hud()
     _update_climate(delta)
     _update_weather(delta)
     if on_foot:
