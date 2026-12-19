@@ -2225,6 +2225,8 @@ func _update_contextual_hud() -> void:
     if drive_panel_hud == null or work_panel_hud == null:
         return
     drive_panel_hud.visible = not on_foot
+    if movement_joystick != null:
+        movement_joystick.visible = on_foot
     var has_work_controls := false
     for control in work_grid_hud.get_children():
         if not control is Button:
@@ -2248,22 +2250,28 @@ func _update_contextual_hud() -> void:
         var caption := str(control.get_meta("task_caption", ""))
         var available := false
         match caption:
-            "ESCAVAR", "DESCARREGAR":
-                available = active_machine == excavator or active_machine == truck
-            "PÁ: RECOLHER", "PÁ: DESCARREGAR":
+            "ESCAVAR":
+                available = active_machine == excavator
+            "DESCARREGAR":
+                available = active_machine == truck
+            "PÁ: RECOLHER":
                 available = active_machine == loader
             "ÁGUA":
                 available = active_machine == service_truck
-            "ENTREGAR":
-                available = active_machine == truck or active_machine == excavator
         control.visible = not on_foot and available
         task_visible = task_visible or control.visible
     task_panel_hud.visible = task_visible
     var retro_visible := false
     for control in retro_tasks_hud.get_children():
         var caption := str(control.get_meta("task_caption", ""))
-        var available := caption == "RETRO: RECOLHER" or caption == "RETRO: DESCARREGAR"
-        control.visible = not on_foot and active_machine == backhoe and available
+        var available := false
+        if caption == "RETRO: RECOLHER" or caption == "RETRO: DESCARREGAR":
+            available = active_machine == backhoe
+        elif caption == "PÁ: DESCARREGAR":
+            available = active_machine == loader
+        elif caption == "ENTREGAR":
+            available = active_machine == excavator
+        control.visible = not on_foot and available
         retro_visible = retro_visible or control.visible
     retro_tasks_hud.visible = retro_visible
 
