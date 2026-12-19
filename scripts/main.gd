@@ -68,6 +68,7 @@ var settings_open := false
 var camera_close_view := false
 var camera_cockpit_view := false
 var camera_follow_speed := 5.0
+var movement_sensitivity := 1.0
 var camera_button: Button
 var main_menu_overlay: ColorRect
 var graphics_preset_index := 1
@@ -1884,7 +1885,7 @@ func _build_hud() -> void:
     joystick.offset_top = -196
     joystick.offset_right = 184
     joystick.offset_bottom = -36
-    joystick.value_changed.connect(func(value: Vector2): walk_input = value)
+    joystick.value_changed.connect(func(value: Vector2): walk_input = value * movement_sensitivity)
     root.add_child(joystick)
     movement_joystick = joystick
 
@@ -2080,6 +2081,18 @@ func _build_settings_panel(root: Control) -> void:
     camera_speed_slider.custom_minimum_size = Vector2(0, 30)
     camera_speed_slider.value_changed.connect(func(value: float): camera_follow_speed = value)
     content.add_child(camera_speed_slider)
+
+    var movement_label := Label.new()
+    movement_label.text = "Sensibilidade do joystick de caminhada"
+    content.add_child(movement_label)
+    var movement_slider := HSlider.new()
+    movement_slider.min_value = 0.5
+    movement_slider.max_value = 1.8
+    movement_slider.step = 0.05
+    movement_slider.value = movement_sensitivity
+    movement_slider.custom_minimum_size = Vector2(0, 30)
+    movement_slider.value_changed.connect(func(value: float): movement_sensitivity = value)
+    content.add_child(movement_slider)
 
     var volume_label := Label.new()
     volume_label.text = "Volume geral"
