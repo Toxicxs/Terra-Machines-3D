@@ -1277,19 +1277,19 @@ func _decorate_heavy_vehicle(vehicle: Node3D, width: float, length: float, cab_h
     beacon_base.material_override = dark_metal
     vehicle.add_child(beacon_base)
 
-    var beacon := MeshInstance3D.new()
-    var beacon_mesh := SphereMesh.new()
-    beacon_mesh.radius = 0.12
-    beacon_mesh.height = 0.20
-    beacon.mesh = beacon_mesh
-    beacon.position = Vector3(0, cab_height + 0.63, -length * 0.20)
-    var beacon_mat := StandardMaterial3D.new()
-    beacon_mat.albedo_color = Color(1.0, 0.48, 0.035)
-    beacon_mat.emission_enabled = true
-    beacon_mat.emission = Color(0.65, 0.18, 0.01)
-    beacon_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-    beacon.material_override = beacon_mat
-    vehicle.add_child(beacon)
+    var roof_beacon := MeshInstance3D.new()
+    var roof_beacon_mesh := SphereMesh.new()
+    roof_beacon_mesh.radius = 0.12
+    roof_beacon_mesh.height = 0.20
+    roof_beacon.mesh = roof_beacon_mesh
+    roof_beacon.position = Vector3(0, cab_height + 0.63, -length * 0.20)
+    var roof_beacon_mat := StandardMaterial3D.new()
+    roof_beacon_mat.albedo_color = Color(1.0, 0.48, 0.035)
+    roof_beacon_mat.emission_enabled = true
+    roof_beacon_mat.emission = Color(0.65, 0.18, 0.01)
+    roof_beacon_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+    roof_beacon.material_override = roof_beacon_mat
+    vehicle.add_child(roof_beacon)
 
 func _build_equipment() -> void:
     excavator = ExcavatorScript.new()
