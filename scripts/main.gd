@@ -3057,10 +3057,9 @@ func _backhoe_scoop() -> void:
     pile_remaining -= amount
     backhoe_fill.visible = backhoe_load > 0
     backhoe_fill.scale.y = 1.0 + float(backhoe_load) * 0.12
-    var ratio := float(pile_remaining) / 20.0
-    material_pile.scale.y = maxf(ratio, 0.04)
-    material_pile.position.y = 1.2 * material_pile.scale.y
-    material_pile.visible = pile_remaining > 0
+    # Todas as máquinas usam a mesma atualização visual da pilha:
+    # a altura e a área diminuem juntas conforme o material é retirado.
+    _update_material_pile_visual()
     _add_pile_surface_scar()
     scoop_dust_emitter.restart()
     scoop_dust_emitter.emitting = true
