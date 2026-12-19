@@ -602,22 +602,9 @@ func _build_expanded_world() -> void:
         _make_box("OpenWorldRoadSign", Vector3(sign_x, 2.65, sign_z), Vector3(2.6, 1.1, 0.14), Color(0.88, 0.61, 0.14))
 
 func _build_perimeter_fences() -> void:
-    # Cerca do canteiro principal mantida; o limite externo fica no horizonte.
-    var fence_mat := Color(0.28, 0.31, 0.32)
-    for x in range(-240, 241, 10):
-        _make_box("WorldBoundaryPost", Vector3(float(x), 1.0, -239.0), Vector3(0.18, 2.0, 0.18), fence_mat)
-        _make_box("WorldBoundaryPost", Vector3(float(x), 1.0, 239.0), Vector3(0.18, 2.0, 0.18), fence_mat)
-    for z in range(-230, 231, 10):
-        _make_box("WorldBoundaryPost", Vector3(-239.0, 1.0, float(z)), Vector3(0.18, 2.0, 0.18), fence_mat)
-        _make_box("WorldBoundaryPost", Vector3(239.0, 1.0, float(z)), Vector3(0.18, 2.0, 0.18), fence_mat)
-    for x in range(-240, 240, 10):
-        for y in [0.55, 1.45]:
-            _make_box("WorldBoundaryRail", Vector3(float(x) + 5.0, y, -239.0), Vector3(10.0, 0.12, 0.12), fence_mat)
-            _make_box("WorldBoundaryRail", Vector3(float(x) + 5.0, y, 239.0), Vector3(10.0, 0.12, 0.12), fence_mat)
-    for z in range(-230, 230, 10):
-        for y in [0.55, 1.45]:
-            _make_box("WorldBoundaryRail", Vector3(-239.0, y, float(z) + 5.0), Vector3(0.12, 0.12, 10.0), fence_mat)
-            _make_box("WorldBoundaryRail", Vector3(239.0, y, float(z) + 5.0), Vector3(0.12, 0.12, 10.0), fence_mat)
+    # Mundo aberto sem uma cerca atravessando as áreas exploráveis.
+    # O limite visual distante é construído no perímetro externo do mapa.
+    pass
 
 func _build_vegetation() -> void:
     var tree_positions := [Vector3(-34, 0, -29), Vector3(-36, 0, 27), Vector3(34, 0, -31), Vector3(36, 0, 29), Vector3(-25, 0, 35), Vector3(24, 0, 35)]
