@@ -167,6 +167,11 @@ var work_panel_hud: PanelContainer
 var work_grid_hud: GridContainer
 var task_panel_hud: HBoxContainer
 var retro_tasks_hud: HBoxContainer
+var vehicle_transitioning := false
+var vehicle_fuel: Dictionary = {}
+var vehicle_condition: Dictionary = {}
+var credits := 500
+var mission_deliveries := 0
 
 func _ready() -> void:
     _build_world()
@@ -1970,6 +1975,8 @@ func _build_hud() -> void:
     _add_task_button(task_panel_hud, "DESCARREGAR", _unload_truck_cargo)
     _add_task_button(task_panel_hud, "PÁ: RECOLHER", _loader_scoop)
     _add_task_button(task_panel_hud, "ÁGUA", _toggle_water_spray)
+    _add_task_button(task_panel_hud, "ABASTECER", _refuel_active_vehicle)
+    _add_task_button(task_panel_hud, "REVISAR", _repair_active_vehicle)
 
     retro_tasks_hud = HBoxContainer.new()
     retro_tasks_hud.anchor_left = 0.5
@@ -2270,6 +2277,8 @@ func _update_contextual_hud() -> void:
                 available = active_machine == loader
             "ÁGUA":
                 available = active_machine == service_truck
+            "ABASTECER", "REVISAR":
+                available = active_machine != null
         control.visible = not on_foot and available
         task_visible = task_visible or control.visible
     task_panel_hud.visible = task_visible
@@ -2352,6 +2361,49 @@ func _set_action(action: String, pressed: bool) -> void:
         "walk_left": walk_input.x = -1.0 if pressed else 0.0
         "walk_right": walk_input.x = 1.0 if pressed else 0.0
 
+func _refuel_active_vehicle() -> void:
+    if on_foot or active_machine == null:
+        mission_label.text = "Entre em uma máquina para abastecer"
+        return
+    var pump := Vector3(-17.0, 0.0, -8.0)
+    if active_machine.global_position.distance_to(pump) > 7.0:
+        mission_label.text = "ABASTECIMENTO • Aproxime-se do tanque amarelo na oficina"
+        return
+    var key := active_machine.get_instance_id()
+    var current := float(vehicle_fuel.get(key, 100.0))
+    var needed := 100.0 - current
+    if needed <= 0.5:
+        mission_label.text = "TANQUE CHEIO • Não é necessário abastecer"
+        return
+    var cost := int(ceil(needed * 2.0))
+    if credits < cost:
+        mission_label.text = "CRÉDITOS INSUFICIENTES • Necessário: $%d" % cost
+        return
+    credits -= cost
+    vehicle_fuel[key] = 100.0
+    mission_label.text = "ABASTECIMENTO CONCLUÍDO • -$%d | Saldo: $%d" % [cost, credits]
+
+func _repair_active_vehicle() -> void:
+    if on_foot or active_machine == null:
+        mission_label.text = "Entre em uma máquina para fazer a manutenção"
+        return
+    var workshop := Vector3(20.0, 0.0, -29.0)
+    if active_machine.global_position.distance_to(workshop) > 8.0:
+        mission_label.text = "OFICINA • Leve a máquina até a bancada de manutenção"
+        return
+    var key := active_machine.get_instance_id()
+    var current := float(vehicle_condition.get(key, 100.0))
+    if current >= 99.5:
+        mission_label.text = "MÁQUINA EM ÓTIMO ESTADO • Revisão desnecessária"
+        return
+    var cost := int(ceil((100.0 - current) * 3.0))
+    if credits < cost:
+        mission_label.text = "CRÉDITOS INSUFICIENTES • Revisão custa $%d" % cost
+        return
+    credits -= cost
+    vehicle_condition[key] = 100.0
+    mission_label.text = "MANUTENÇÃO CONCLUÍDA • -$%d | Máquina restaurada" % cost
+
 func _update_vehicle_telemetry(delta: float, drive: float) -> void:
     if telemetry_label == null:
         return
@@ -2382,12 +2434,19 @@ func _update_vehicle_telemetry(delta: float, drive: float) -> void:
         detail += "  •  CAÇAMBA %d/8" % loader_bucket_units
     elif active_machine == backhoe:
         detail += "  •  CAÇAMBA %d/6" % backhoe_load
+    var key := active_machine.get_instance_id()
+    var fuel := float(vehicle_fuel.get(key, 100.0))
+    var condition := float(vehicle_condition.get(key, 100.0))
+    detail += "  •  COMB. %.0f%%  •  ESTADO %.0f%%  •  $%d" % [fuel, condition, credits]
     telemetry_label.text = detail
 
 func _process(delta: float) -> void:
     _update_contextual_hud()
     _update_climate(delta)
     _update_weather(delta)
+    if vehicle_transitioning:
+        _update_camera(delta)
+        return
     if on_foot:
         _update_vehicle_telemetry(delta, 0.0)
     if on_foot:
@@ -2413,6 +2472,15 @@ func _process(delta: float) -> void:
     var turn := steering_value if absf(steering_value) > 0.01 else key_steer
     var applied_drive := drive
     var applied_turn := turn
+    var resource_key := active_machine.get_instance_id()
+    var fuel_now := float(vehicle_fuel.get(resource_key, 100.0))
+    var condition_now := float(vehicle_condition.get(resource_key, 100.0))
+    if fuel_now <= 0.0:
+        applied_drive *= 0.38
+        mission_label.text = "SEM COMBUSTÍVEL • Vá até o tanque de abastecimento"
+    elif condition_now < 25.0:
+        applied_drive *= 0.68
+        mission_label.text = "MÁQUINA COM DEFEITO • Faça a manutenção na oficina"
     if _is_in_mud(active_machine.global_position):
         applied_drive *= lerpf(0.42, 0.22, ground_wetness)
         mission_label.text = "ATOLHEIRO • Rodas perdendo tração, recue devagar"
@@ -2446,6 +2514,12 @@ func _process(delta: float) -> void:
     machine_audio.set_engine_state(machine_mode, applied_drive, active_machine.global_position, true)
     _update_fleet_lighting(delta, applied_turn)
     _update_exhaust_effects(true, applied_drive)
+    var fuel_use := delta * (0.004 + absf(applied_drive) * 0.052 + hydraulic_activity * 0.018)
+    vehicle_fuel[resource_key] = maxf(0.0, fuel_now - fuel_use)
+    var wear := delta * (absf(applied_drive) * 0.0018 + hydraulic_activity * 0.0012)
+    if _is_in_mud(active_machine.global_position):
+        wear += delta * 0.0015
+    vehicle_condition[resource_key] = maxf(0.0, condition_now - wear)
     if hydraulic_activity > 0.05:
         machine_audio.play_hydraulic()
     _animate_loader_tools(delta)
@@ -2491,7 +2565,7 @@ func _process(delta: float) -> void:
         track_timer = 0.0
     var active_names := ["TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO BASCULANTE", "PÁ-CARREGADEIRA", "CAMINHÃO-PIPA", "MOTONIVELADORA", "ROLO COMPACTADOR", "CAMINHÃO ARTICULADO", "RETROESCAVADEIRA"]
     var active_name: String = active_names[clampi(machine_mode, 0, active_names.size() - 1)]
-    status_label.text = "%s | Escavadeira: %d/%d | Caminhão: %d/%d" % [active_name, excavator.material_units, excavator.max_material, truck.load_units, truck.capacity]
+    status_label.text = "%s | Escavadeira: %d/%d | Caminhão: %d/%d | $%d" % [active_name, excavator.material_units, excavator.max_material, truck.load_units, truck.capacity, credits]
     if delivered >= 20:
         mission_label.text = "MISSÃO CONCLUÍDA • 20 unidades entregues ao caminhão!"
     elif delivered > 0:
@@ -2647,7 +2721,9 @@ func _process_player_walk(delta: float) -> void:
     player.velocity.y = -0.2
     player.move_and_slide()
     _animate_player_rig(delta, direction_input.length() > 0.05)
-    status_label.text = "A PÉ | Explorando o canteiro • aproxime-se de uma máquina"
+    status_label.text = "A PÉ | Explorando o canteiro • $%d" % credits
+    if vehicle_transitioning:
+        return
     var nearest := _nearest_vehicle()
     if nearest != null and player.global_position.distance_to(nearest.global_position) < 4.2:
         mission_label.text = "VEÍCULO PRÓXIMO • Toque em ENTRAR / SAIR para operar"
@@ -2666,9 +2742,15 @@ func _nearest_vehicle() -> Node3D:
     return nearest
 
 func _toggle_vehicle_entry() -> void:
+    if vehicle_transitioning:
+        return
+    vehicle_transitioning = true
+    walk_input = Vector2.ZERO
+    player.velocity = Vector3.ZERO
     if on_foot:
         var nearest := _nearest_vehicle()
         if nearest == null or player.global_position.distance_to(nearest.global_position) > 4.2:
+            vehicle_transitioning = false
             mission_label.text = "Aproxime-se de uma máquina para entrar"
             return
         if nearest == machine:
@@ -2691,31 +2773,50 @@ func _toggle_vehicle_entry() -> void:
             _select_machine(8)
         var entry_side := -1.0 if nearest == excavator or nearest == loader else 1.0
         var entry_offset := nearest.global_transform.basis.x * entry_side * 1.45 + nearest.global_transform.basis.z * 0.45
-        player.global_position = nearest.global_position + entry_offset + Vector3(0, 0.08, 0)
+        var entry_target := nearest.global_position + entry_offset + Vector3(0, 0.08, 0)
         player.rotation.y = nearest.global_rotation.y + (PI * 0.5 * entry_side)
-        on_foot = false
-        player.visible = false
-        walk_input = Vector2.ZERO
-        player.velocity = Vector3.ZERO
-        mission_label.text = "CABINE OCUPADA • Dirija e toque novamente para sair"
+        var tween := create_tween()
+        tween.set_trans(Tween.TRANS_CUBIC)
+        tween.set_ease(Tween.EASE_OUT)
+        tween.tween_property(player, "global_position", entry_target, 0.48)
+        tween.tween_property(player_body, "scale", Vector3(0.82, 0.82, 0.82), 0.12)
+        tween.tween_callback(func():
+            player.visible = false
+            player_body.scale = Vector3.ONE
+            on_foot = false
+            vehicle_transitioning = false
+            mission_label.text = "CABINE OCUPADA • Dirija e toque novamente para sair"
+        )
     else:
+        if active_machine == null:
+            vehicle_transitioning = false
+            return
         var exit_offset := active_machine.global_transform.basis.x * 2.35 + active_machine.global_transform.basis.z * 0.4 + Vector3(0, 0.12, 0)
-        player.global_position = active_machine.global_position + exit_offset
+        var exit_target := active_machine.global_position + exit_offset
+        player.global_position = active_machine.global_position + Vector3(0, 0.18, 0)
         player.rotation.y = active_machine.global_rotation.y
-        player.velocity = Vector3.ZERO
         player.visible = true
-        on_foot = true
-        water_spraying = false
-        water_particles.emitting = false
-        backhoe_boom_axis = 0.0
-        backhoe_bucket_axis = 0.0
-        active_machine = null
-        throttle_value = 0.0
-        steering_value = 0.0
-        smoothed_aux_drive = 0.0
-        smoothed_aux_turn = 0.0
-        mission_label.text = "VOCÊ SAIU DO VEÍCULO • Explore o canteiro a pé"
-
+        player_body.scale = Vector3(0.78, 0.78, 0.78)
+        var tween := create_tween()
+        tween.set_trans(Tween.TRANS_BACK)
+        tween.set_ease(Tween.EASE_OUT)
+        tween.tween_property(player, "global_position", exit_target, 0.52)
+        tween.parallel().tween_property(player_body, "scale", Vector3.ONE, 0.36)
+        tween.tween_callback(func():
+            player.velocity = Vector3.ZERO
+            on_foot = true
+            water_spraying = false
+            water_particles.emitting = false
+            backhoe_boom_axis = 0.0
+            backhoe_bucket_axis = 0.0
+            active_machine = null
+            throttle_value = 0.0
+            steering_value = 0.0
+            smoothed_aux_drive = 0.0
+            smoothed_aux_turn = 0.0
+            vehicle_transitioning = false
+            mission_label.text = "VOCÊ SAIU DO VEÍCULO • Explore o canteiro a pé"
+        )
 func _animate_dozer_blade(input_axis: float, drive: float, delta: float) -> void:
     if dozer_blade_pivot == null:
         return
@@ -2970,7 +3071,10 @@ func _unload_truck_cargo() -> void:
         mission_label.text = "O caminhão está vazio • Carregue-o na escavadeira"
         return
     machine_audio.play_dump()
-    mission_label.text = "ENTREGA CONCLUÍDA • %d unidades descarregadas na área de estoque" % unloaded
+    var reward := unloaded * 18
+    credits += reward
+    mission_deliveries += 1
+    mission_label.text = "ENTREGA CONCLUÍDA • %d unidades • +$%d | Saldo: $%d" % [unloaded, reward, credits]
 
 func _animate_material_transfer(amount: int) -> void:
     if excavator == null or truck == null or amount <= 0:
