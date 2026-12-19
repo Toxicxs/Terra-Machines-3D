@@ -64,6 +64,10 @@ var hud: CanvasLayer
 var settings_panel: PanelContainer
 var settings_overlay: ColorRect
 var settings_open := false
+
+var camera_close_view := false
+var main_menu_overlay: ColorRect
+var graphics_preset_index := 1
 var status_label: Label
 var mission_label: Label
 var throttle_value := 0.0
@@ -1834,6 +1838,20 @@ func _build_hud() -> void:
     enter_button.pressed.connect(_toggle_vehicle_entry)
     root.add_child(enter_button)
 
+    var view_button := Button.new()
+    view_button.text = "CÂMERA"
+    view_button.anchor_left = 1.0
+    view_button.anchor_top = 0.0
+    view_button.anchor_right = 1.0
+    view_button.anchor_bottom = 0.0
+    view_button.offset_left = -174
+    view_button.offset_top = 180
+    view_button.offset_right = -18
+    view_button.offset_bottom = 222
+    view_button.custom_minimum_size = Vector2(156, 42)
+    view_button.pressed.connect(_toggle_camera_view)
+    root.add_child(view_button)
+
     var settings_button := Button.new()
     settings_button.text = "⚙ CONFIG."
     settings_button.anchor_left = 1.0
@@ -1944,6 +1962,60 @@ func _build_hud() -> void:
     _add_task_button(retro_tasks, "RETRO: DESCARREGAR", _backhoe_dump)
     _add_task_button(retro_tasks, "PÁ: DESCARREGAR", _loader_dump)
     _add_task_button(retro_tasks, "ENTREGAR", _unload_material)
+    _build_main_menu(root)
+
+func _build_main_menu(root: Control) -> void:
+    main_menu_overlay = ColorRect.new()
+    main_menu_overlay.name = "MainMenuOverlay"
+    main_menu_overlay.color = Color(0.012, 0.025, 0.04, 0.94)
+    main_menu_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    main_menu_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+    main_menu_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+    root.add_child(main_menu_overlay)
+    var menu_panel := PanelContainer.new()
+    menu_panel.anchor_left = 0.1
+    menu_panel.anchor_top = 0.18
+    menu_panel.anchor_right = 0.9
+    menu_panel.anchor_bottom = 0.82
+    menu_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+    main_menu_overlay.add_child(menu_panel)
+    var layout := VBoxContainer.new()
+    layout.alignment = BoxContainer.ALIGNMENT_CENTER
+    layout.add_theme_constant_override("separation", 16)
+    menu_panel.add_child(layout)
+    var title := Label.new()
+    title.text = "TERRA MACHINES 3D"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 30)
+    title.add_theme_color_override("font_color", Color(1.0, 0.76, 0.22))
+    layout.add_child(title)
+    var subtitle := Label.new()
+    subtitle.text = "CONSTRUA • OPERE • TRANSFORME O TERRENO"
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    subtitle.add_theme_font_size_override("font_size", 13)
+    subtitle.add_theme_color_override("font_color", Color(0.78, 0.86, 0.93))
+    layout.add_child(subtitle)
+    var start := Button.new()
+    start.text = "JOGAR"
+    start.custom_minimum_size = Vector2(0, 58)
+    start.add_theme_font_size_override("font_size", 20)
+    start.pressed.connect(func(): main_menu_overlay.visible = false)
+    layout.add_child(start)
+    var menu_settings := Button.new()
+    menu_settings.text = "CONFIGURAÇÕES"
+    menu_settings.custom_minimum_size = Vector2(0, 48)
+    menu_settings.pressed.connect(func():
+        main_menu_overlay.visible = false
+        _toggle_settings()
+    )
+    layout.add_child(menu_settings)
+    var footer := Label.new()
+    footer.text = "MODO LIVRE • CANTEIRO DE OBRAS"
+    footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    footer.add_theme_font_size_override("font_size", 11)
+    footer.add_theme_color_override("font_color", Color(0.62, 0.71, 0.78))
+    layout.add_child(footer)
 
 func _build_settings_panel(root: Control) -> void:
     settings_overlay = ColorRect.new()
@@ -1978,6 +2050,17 @@ func _build_settings_panel(root: Control) -> void:
     heading.add_theme_font_size_override("font_size", 22)
     heading.add_theme_color_override("font_color", Color(1.0, 0.78, 0.24))
     content.add_child(heading)
+
+    var preset_label := Label.new()
+    preset_label.text = "Qualidade gráfica"
+    content.add_child(preset_label)
+    var preset_picker := OptionButton.new()
+    preset_picker.add_item("Econômico • melhor desempenho", 0)
+    preset_picker.add_item("Equilibrado • recomendado", 1)
+    preset_picker.add_item("Alto • melhor qualidade", 2)
+    preset_picker.select(graphics_preset_index)
+    preset_picker.item_selected.connect(_apply_graphics_preset)
+    content.add_child(preset_picker)
 
     var volume_label := Label.new()
     volume_label.text = "Volume geral"
@@ -2025,6 +2108,32 @@ func _build_settings_panel(root: Control) -> void:
     resume.pressed.connect(_toggle_settings)
     content.add_child(resume)
 
+func _apply_graphics_preset(index: int) -> void:
+    graphics_preset_index = clampi(index, 0, 2)
+    var viewport := get_viewport()
+    match graphics_preset_index:
+        0:
+            viewport.scaling_3d_scale = 0.72
+            viewport.msaa_3d = Viewport.MSAA_DISABLED
+            if world_sun != null:
+                world_sun.shadow_enabled = false
+            if world_environment != null:
+                world_environment.environment.fog_enabled = false
+        1:
+            viewport.scaling_3d_scale = 0.85
+            viewport.msaa_3d = Viewport.MSAA_2X
+            if world_sun != null:
+                world_sun.shadow_enabled = true
+            if world_environment != null:
+                world_environment.environment.fog_enabled = true
+        2:
+            viewport.scaling_3d_scale = 1.0
+            viewport.msaa_3d = Viewport.MSAA_4X
+            if world_sun != null:
+                world_sun.shadow_enabled = true
+            if world_environment != null:
+                world_environment.environment.fog_enabled = true
+
 func _toggle_settings() -> void:
     settings_open = not settings_open
     if settings_overlay != null:
@@ -2053,11 +2162,33 @@ func _hud_panel_style() -> StyleBox:
     style.content_margin_bottom = 8
     return style
 
+func _style_hud_button(button: Button) -> void:
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.045, 0.075, 0.095, 0.94)
+    normal.border_color = Color(0.88, 0.62, 0.18, 0.9)
+    normal.set_border_width_all(1)
+    normal.set_corner_radius_all(9)
+    normal.content_margin_left = 7
+    normal.content_margin_right = 7
+    normal.content_margin_top = 5
+    normal.content_margin_bottom = 5
+    var hover := normal.duplicate() as StyleBoxFlat
+    hover.bg_color = Color(0.12, 0.17, 0.19, 0.98)
+    var pressed := normal.duplicate() as StyleBoxFlat
+    pressed.bg_color = Color(0.28, 0.19, 0.07, 1.0)
+    button.add_theme_stylebox_override("normal", normal)
+    button.add_theme_stylebox_override("hover", hover)
+    button.add_theme_stylebox_override("pressed", pressed)
+    button.add_theme_stylebox_override("focus", hover)
+    button.add_theme_color_override("font_color", Color(0.94, 0.96, 0.98))
+    button.add_theme_color_override("font_hover_color", Color(1.0, 0.82, 0.35))
+    button.add_theme_font_size_override("font_size", 12)
+
 func _add_hud_action(parent: GridContainer, caption: String, action: String) -> void:
     var button := Button.new()
     button.text = caption
     button.custom_minimum_size = Vector2(78, 42)
-    button.add_theme_font_size_override("font_size", 12)
+    _style_hud_button(button)
     button.button_down.connect(func(): _set_action(action, true))
     button.button_up.connect(func(): _set_action(action, false))
     parent.add_child(button)
@@ -2067,7 +2198,7 @@ func _add_task_button(parent: HBoxContainer, caption: String, callback: Callable
     button.text = caption
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.custom_minimum_size = Vector2(0, 46)
-    button.add_theme_font_size_override("font_size", 11)
+    _style_hud_button(button)
     button.pressed.connect(callback)
     parent.add_child(button)
 
@@ -2539,6 +2670,10 @@ func _select_machine(index: int) -> void:
             mission_label.text = "RETROESCAVADEIRA • Use a lança traseira para escavar e carregar"
     _update_camera(0.0)
 
+func _toggle_camera_view() -> void:
+    camera_close_view = not camera_close_view
+    _update_camera(0.0)
+
 func _update_camera(delta: float) -> void:
     if follow_camera == null:
         return
@@ -2549,7 +2684,7 @@ func _update_camera(delta: float) -> void:
         desired = player.global_position + player.global_transform.basis.z * 5.2 + Vector3(0, 2.8, 0)
     elif active_machine != null:
         target = active_machine.global_position + Vector3(0, 1.4, 0)
-        desired = active_machine.global_position + active_machine.global_transform.basis.z * 10.0 + Vector3(0, 6.5, 0)
+        desired = active_machine.global_position + active_machine.global_transform.basis.z * (5.4 if camera_close_view else 10.0) + Vector3(0, 2.6 if camera_close_view else 6.5, 0)
     else:
         return
     follow_camera.global_position = follow_camera.global_position.lerp(desired, clampf(delta * 5.0, 0.0, 1.0))
