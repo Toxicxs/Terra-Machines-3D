@@ -1254,20 +1254,33 @@ func _build_equipment() -> void:
 func _add_vehicle_collision(vehicle: Node3D, dimensions: Vector3, center: Vector3) -> void:
     if vehicle == null:
         return
-    var obstacle := StaticBody3D.new()
-    obstacle.name = "VehicleCollisionBody"
-    obstacle.collision_layer = 1
-    obstacle.collision_mask = 1
-    var collision := CollisionShape3D.new()
     var shape := BoxShape3D.new()
     shape.size = dimensions
-    collision.shape = shape
-    collision.position = center
-    obstacle.add_child(collision)
-    vehicle.add_child(obstacle)
+    if vehicle is CharacterBody3D:
+        # O corpo móvel precisa ter a CollisionShape como filha direta para
+        # move_and_slide detectar o chão e obstáculos durante a condução.
+        var collision := CollisionShape3D.new()
+        collision.name = "VehicleCollisionShape"
+        collision.shape = shape
+        collision.position = center
+        vehicle.add_child(collision)
+    else:
+        # Máquinas estáticas ainda usam um corpo separado para bloquear o jogador.
+        var obstacle := StaticBody3D.new()
+        obstacle.name = "VehicleCollisionBody"
+        obstacle.collision_layer = 1
+        obstacle.collision_mask = 1
+        var collision := CollisionShape3D.new()
+        collision.shape = shape
+        collision.position = center
+        obstacle.add_child(collision)
+        vehicle.add_child(obstacle)
 
-func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
-    var vehicle := Node3D.new()
+func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> CharacterBody3D:
+    # Motoniveladora, rolo e caminhão articulado passam a usar colisão móvel real.
+    var vehicle := CharacterBody3D.new()
+    vehicle.floor_snap_length = 0.35
+    vehicle.safe_margin = 0.04
     vehicle.name = label
     vehicle.position = pos
     add_child(vehicle)
@@ -2173,9 +2186,23 @@ func _process(delta: float) -> void:
         smoothed_aux_turn = move_toward(smoothed_aux_turn, turn, delta * (3.0 if absf(turn) > 0.01 else 4.5))
         applied_drive = smoothed_aux_drive
         applied_turn = smoothed_aux_turn
-        if active_machine != excavator:
-            active_machine.rotate_y(-applied_turn * 1.15 * delta * (1.0 if applied_drive >= 0.0 else -1.0))
-        active_machine.translate(Vector3(0, 0, -applied_drive * 7.0 * delta))
+        if active_machine is CharacterBody3D:
+            var mobile_vehicle := active_machine as CharacterBody3D
+            if active_machine != excavator:
+                mobile_vehicle.rotate_y(-applied_turn * 1.15 * delta * (1.0 if applied_drive >= 0.0 else -1.0))
+            var forward := -mobile_vehicle.global_transform.basis.z
+            var target_speed := 7.0 * applied_drive
+            var horizontal_velocity := Vector3(mobile_vehicle.velocity.x, 0.0, mobile_vehicle.velocity.z)
+            horizontal_velocity = horizontal_velocity.move_toward(forward * target_speed, (5.0 if absf(applied_drive) > 0.02 else 8.0) * delta)
+            mobile_vehicle.velocity.x = horizontal_velocity.x
+            mobile_vehicle.velocity.z = horizontal_velocity.z
+            if not mobile_vehicle.is_on_floor():
+                mobile_vehicle.velocity.y -= 22.0 * delta
+            mobile_vehicle.move_and_slide()
+        else:
+            if active_machine != excavator:
+                active_machine.rotate_y(-applied_turn * 1.15 * delta * (1.0 if applied_drive >= 0.0 else -1.0))
+            active_machine.translate(Vector3(0, 0, -applied_drive * 7.0 * delta))
     var hydraulic_activity := 0.0
     if active_machine == excavator:
         hydraulic_activity = maxf(absf(arm_axis), absf(bucket_axis))
