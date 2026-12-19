@@ -308,6 +308,7 @@ func _build_world() -> void:
     _build_site_lighting()
     _build_perimeter_fences()
     _build_vegetation()
+    _build_grass_field()
     _build_site_signage()
     _build_industrial_props()
     _build_ground_surface_details()
@@ -689,6 +690,58 @@ func _build_industrial_props() -> void:
             coil_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
             coil.material_override = coil_mat
             add_child(coil)
+
+
+func _build_grass_field() -> void:
+    # Vegetação baixa em uma única malha instanciada: mais densidade visual
+    # nas bordas do canteiro sem multiplicar centenas de nós/desenhos.
+    var blade_mesh := CylinderMesh.new()
+    blade_mesh.top_radius = 0.012
+    blade_mesh.bottom_radius = 0.062
+    blade_mesh.height = 0.42
+    blade_mesh.radial_segments = 5
+    var grass_material := StandardMaterial3D.new()
+    grass_material.albedo_color = Color(0.34, 0.43, 0.19)
+    grass_material.roughness = 1.0
+    grass_material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+    var field := MultiMesh.new()
+    field.transform_format = MultiMesh.TRANSFORM_3D
+    field.use_colors = true
+    field.mesh = blade_mesh
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 908172
+    var transforms: Array[Transform3D] = []
+    var colors: Array[Color] = []
+    for clump_index in range(54):
+        var x := rng.randf_range(-43.0, 43.0)
+        var z := rng.randf_range(-43.0, 43.0)
+        # Deixa o pátio de operação e as rotas livres para máquinas e personagem.
+        if absf(x) < 23.0 and absf(z) < 23.0:
+            continue
+        if absf(x) < 25.0 and absf(z) < 30.0:
+            continue
+        var base := Vector3(x, 0.015, z)
+        var blade_count := rng.randi_range(3, 5)
+        for blade_index in range(blade_count):
+            var angle := rng.randf_range(0.0, TAU)
+            var radius := rng.randf_range(0.04, 0.22)
+            var height_scale := rng.randf_range(0.72, 1.32)
+            var tilt := rng.randf_range(-0.20, 0.20)
+            var basis := Basis().rotated(Vector3.UP, angle).rotated(Vector3.FORWARD, tilt)
+            basis = basis.scaled(Vector3(rng.randf_range(0.82, 1.12), height_scale, 0.82))
+            transforms.append(Transform3D(basis, base + Vector3(cos(angle) * radius, 0.20 * height_scale, sin(angle) * radius)))
+            var shade := rng.randf_range(0.78, 1.12)
+            colors.append(Color(0.32 * shade, 0.43 * shade, 0.17 * shade, 1.0))
+    field.instance_count = transforms.size()
+    for i in range(transforms.size()):
+        field.set_instance_transform(i, transforms[i])
+        field.set_instance_color(i, colors[i])
+    var grass := MultiMeshInstance3D.new()
+    grass.name = "InstancedGrassField"
+    grass.multimesh = field
+    grass.material_override = grass_material
+    add_child(grass)
+
 
 func _build_ground_surface_details() -> void:
     # Manchas achatadas de solo revolvido, posicionadas fora das rotas principais.
