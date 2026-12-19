@@ -1740,22 +1740,31 @@ func _build_water_spray() -> void:
 
 func _animate_player_rig(delta: float, moving: bool) -> void:
     var speed := Vector2(player.velocity.x, player.velocity.z).length()
-    if moving and speed > 0.15:
-        player_walk_phase += delta * (5.5 + speed * 1.35)
-        var swing := sin(player_walk_phase) * 0.62
-        player_leg_left.rotation.x = swing
-        player_leg_right.rotation.x = -swing
-        player_arm_left.rotation.x = -swing * 0.72
-        player_arm_right.rotation.x = swing * 0.72
-        player_body.position.y = absf(cos(player_walk_phase * 2.0)) * 0.035
-        player_body.rotation.z = sin(player_walk_phase) * 0.025
+    var stride_strength := clampf(speed / 4.2, 0.0, 1.0) if moving else 0.0
+    if stride_strength > 0.025:
+        player_walk_phase += delta * (5.0 + speed * 1.45)
+        var stride := sin(player_walk_phase)
+        var bounce := absf(cos(player_walk_phase * 2.0))
+        # Braços e pernas em oposição, com amplitude ligada à velocidade real.
+        player_leg_left.rotation.x = stride * 0.48 * stride_strength
+        player_leg_right.rotation.x = -stride * 0.48 * stride_strength
+        player_arm_left.rotation.x = -stride * 0.34 * stride_strength
+        player_arm_right.rotation.x = stride * 0.34 * stride_strength
+        player_arm_left.rotation.z = -0.035 * stride_strength
+        player_arm_right.rotation.z = 0.035 * stride_strength
+        player_body.position.y = bounce * 0.045 * stride_strength
+        player_body.rotation.x = -0.035 * stride_strength
+        player_body.rotation.z = -stride * 0.018 * stride_strength
     else:
-        player_leg_left.rotation.x = move_toward(player_leg_left.rotation.x, 0.0, delta * 5.0)
-        player_leg_right.rotation.x = move_toward(player_leg_right.rotation.x, 0.0, delta * 5.0)
-        player_arm_left.rotation.x = move_toward(player_arm_left.rotation.x, 0.0, delta * 5.0)
-        player_arm_right.rotation.x = move_toward(player_arm_right.rotation.x, 0.0, delta * 5.0)
-        player_body.position.y = move_toward(player_body.position.y, 0.0, delta * 0.2)
-        player_body.rotation.z = move_toward(player_body.rotation.z, 0.0, delta * 0.15)
+        player_leg_left.rotation.x = move_toward(player_leg_left.rotation.x, 0.0, delta * 5.5)
+        player_leg_right.rotation.x = move_toward(player_leg_right.rotation.x, 0.0, delta * 5.5)
+        player_arm_left.rotation.x = move_toward(player_arm_left.rotation.x, 0.0, delta * 5.5)
+        player_arm_right.rotation.x = move_toward(player_arm_right.rotation.x, 0.0, delta * 5.5)
+        player_arm_left.rotation.z = move_toward(player_arm_left.rotation.z, 0.0, delta * 4.0)
+        player_arm_right.rotation.z = move_toward(player_arm_right.rotation.z, 0.0, delta * 4.0)
+        player_body.position.y = move_toward(player_body.position.y, 0.0, delta * 0.28)
+        player_body.rotation.x = move_toward(player_body.rotation.x, 0.0, delta * 0.22)
+        player_body.rotation.z = move_toward(player_body.rotation.z, 0.0, delta * 0.22)
 
 func _build_extra_vehicle(label: String, pos: Vector3, tint: Color, tanker: bool) -> Node3D:
     var vehicle := Node3D.new()
@@ -2312,7 +2321,13 @@ func _process(delta: float) -> void:
     var applied_turn := turn
     if _is_in_mud(active_machine.global_position):
         applied_drive *= lerpf(0.42, 0.22, ground_wetness)
+        applied_turn *= lerpf(0.82, 0.62, ground_wetness)
         mission_label.text = "ATOLHEIRO • Rodas perdendo tração, recue devagar"
+    elif ground_wetness > 0.05:
+        # Chuva reduz aderência também nas áreas compactadas, não só no atoleiro.
+        var wet_grip := 1.0 - ground_wetness * 0.16
+        applied_drive *= wet_grip
+        applied_turn *= 1.0 - ground_wetness * 0.10
     var blade_input := blade_axis
     if absf(blade_input) < 0.01:
         if Input.is_key_pressed(KEY_Q):
@@ -2511,15 +2526,21 @@ func _process_player_walk(delta: float) -> void:
     var camera_right := Vector3(cos(camera_yaw), 0.0, -sin(camera_yaw))
     var camera_forward := Vector3(-sin(camera_yaw), 0.0, -cos(camera_yaw))
     var movement := camera_right * direction_input.x + camera_forward * (-direction_input.y)
+    var walk_speed := 4.2 * clampf(direction_input.length(), 0.0, 1.0)
+    if _is_in_mud(player.global_position):
+        walk_speed *= lerpf(0.72, 0.48, ground_wetness)
+    var target_horizontal := Vector3.ZERO
     if movement.length() > 0.05:
         movement = movement.normalized()
-        var walk_speed := 4.2 * clampf(direction_input.length(), 0.0, 1.0)
-        player.velocity.x = movement.x * walk_speed
-        player.velocity.z = movement.z * walk_speed
-        player.rotation.y = lerp_angle(player.rotation.y, atan2(-movement.x, -movement.z), delta * 8.0)
-    else:
-        player.velocity.x = move_toward(player.velocity.x, 0.0, delta * 12.0)
-        player.velocity.z = move_toward(player.velocity.z, 0.0, delta * 12.0)
+        target_horizontal = movement * walk_speed
+        player.rotation.y = lerp_angle(player.rotation.y, atan2(-movement.x, -movement.z), delta * 7.0)
+    # Aceleração e desaceleração graduais deixam a caminhada menos robótica
+    # e evitam mudanças instantâneas de velocidade no joystick.
+    var horizontal_velocity := Vector3(player.velocity.x, 0.0, player.velocity.z)
+    var response := 11.0 if target_horizontal.length() > 0.05 else 15.0
+    horizontal_velocity = horizontal_velocity.move_toward(target_horizontal, response * delta)
+    player.velocity.x = horizontal_velocity.x
+    player.velocity.z = horizontal_velocity.z
     player.velocity.y = -0.2
     player.move_and_slide()
     _animate_player_rig(delta, direction_input.length() > 0.05)
