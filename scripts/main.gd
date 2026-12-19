@@ -176,6 +176,12 @@ var fleet_wheels: Array[MeshInstance3D] = []
 var fleet_wheel_home_y: Dictionary = {}
 var fleet_wheel_clock := 0.0
 var grader_grade_timer := 0.0
+var save_clock := 0.0
+var contract_stage := 0
+var contract_progress := 0
+var contract_targets: Array[int] = [20, 50, 90]
+var contract_bonuses: Array[int] = [250, 500, 900]
+var save_status_label: Label
 
 func _ready() -> void:
     _build_world()
@@ -183,6 +189,7 @@ func _ready() -> void:
     _build_weather_effects()
     _build_vehicle()
     _build_equipment()
+    _load_game()
     _build_exhaust_effects()
     _build_fleet_lighting()
     _build_player()
@@ -2004,6 +2011,96 @@ func _build_hud() -> void:
     _add_task_button(retro_tasks_hud, "DESCARREGAR NO CAMINHÃO", _unload_material)
     _build_main_menu(root)
 
+func _save_game(show_feedback: bool = true) -> void:
+    var config := ConfigFile.new()
+    config.set_value("progress", "credits", credits)
+    config.set_value("progress", "delivered", delivered)
+    config.set_value("progress", "mission_deliveries", mission_deliveries)
+    config.set_value("progress", "contract_stage", contract_stage)
+    config.set_value("progress", "contract_progress", contract_progress)
+    config.set_value("progress", "pile_remaining", pile_remaining)
+    config.set_value("progress", "water_level", water_level)
+    config.set_value("progress", "truck_load", truck.load_units if truck != null else 0)
+    config.set_value("progress", "excavator_load", excavator.material_units if excavator != null else 0)
+    config.set_value("progress", "loader_load", loader_bucket_units)
+    config.set_value("progress", "backhoe_load", backhoe_load)
+    config.set_value("settings", "graphics_preset", graphics_preset_index)
+    config.set_value("settings", "camera_follow_speed", camera_follow_speed)
+    config.set_value("settings", "movement_sensitivity", movement_sensitivity)
+    config.set_value("settings", "camera_close_view", camera_close_view)
+    config.set_value("settings", "camera_cockpit_view", camera_cockpit_view)
+    var fleet: Array[Node3D] = [machine, excavator, truck, loader, service_truck, grader, roller, articulated_truck, backhoe]
+    for i in range(fleet.size()):
+        var vehicle_node := fleet[i]
+        if vehicle_node == null:
+            continue
+        config.set_value("fleet", "position_%d" % i, vehicle_node.position)
+        config.set_value("fleet", "rotation_%d" % i, vehicle_node.rotation.y)
+        var key := vehicle_node.get_instance_id()
+        config.set_value("fleet", "fuel_%d" % i, float(vehicle_fuel.get(key, 100.0)))
+        config.set_value("fleet", "condition_%d" % i, float(vehicle_condition.get(key, 100.0)))
+    var error := config.save("user://terra_machines_save.cfg")
+    if error == OK:
+        if show_feedback and save_status_label != null:
+            save_status_label.text = "PROGRESSO SALVO • Créditos, máquinas, cargas e contratos guardados."
+        elif show_feedback and mission_label != null:
+            mission_label.text = "PROGRESSO SALVO COM SUCESSO"
+    elif show_feedback and mission_label != null:
+        mission_label.text = "ERRO AO SALVAR • Código %d" % error
+
+func _load_game(show_feedback: bool = false) -> void:
+    var config := ConfigFile.new()
+    var error := config.load("user://terra_machines_save.cfg")
+    if error != OK:
+        if show_feedback and mission_label != null:
+            mission_label.text = "NENHUM PROGRESSO SALVO ENCONTRADO"
+        return
+    credits = int(config.get_value("progress", "credits", credits))
+    delivered = int(config.get_value("progress", "delivered", delivered))
+    mission_deliveries = int(config.get_value("progress", "mission_deliveries", mission_deliveries))
+    contract_stage = clampi(int(config.get_value("progress", "contract_stage", contract_stage)), 0, contract_targets.size())
+    contract_progress = maxi(0, int(config.get_value("progress", "contract_progress", contract_progress)))
+    pile_remaining = clampi(int(config.get_value("progress", "pile_remaining", pile_remaining)), 0, 20)
+    water_level = clampf(float(config.get_value("progress", "water_level", water_level)), 0.0, 100.0)
+    if truck != null:
+        truck.load_units = clampi(int(config.get_value("progress", "truck_load", truck.load_units)), 0, truck.capacity)
+        truck.receive_material(0)
+        if truck.load_units > 0:
+            truck.receive_material(0)
+    if excavator != null:
+        excavator.material_units = clampi(int(config.get_value("progress", "excavator_load", excavator.material_units)), 0, excavator.max_material)
+        excavator._update_bucket_load_visual()
+    loader_bucket_units = clampi(int(config.get_value("progress", "loader_load", loader_bucket_units)), 0, 8)
+    backhoe_load = clampi(int(config.get_value("progress", "backhoe_load", backhoe_load)), 0, 6)
+    if loader_bucket_fill != null:
+        loader_bucket_fill.visible = loader_bucket_units > 0
+        loader_bucket_fill.scale.y = 1.0 + float(loader_bucket_units) * 0.18
+    if backhoe_fill != null:
+        backhoe_fill.visible = backhoe_load > 0
+        backhoe_fill.scale.y = 1.0 + float(backhoe_load) * 0.12
+    if material_pile != null:
+        var ratio := float(pile_remaining) / 20.0
+        material_pile.scale.y = maxf(ratio, 0.04)
+        material_pile.position.y = 1.2 * material_pile.scale.y
+        material_pile.visible = pile_remaining > 0
+    var fleet: Array[Node3D] = [machine, excavator, truck, loader, service_truck, grader, roller, articulated_truck, backhoe]
+    for i in range(fleet.size()):
+        var vehicle_node := fleet[i]
+        if vehicle_node == null:
+            continue
+        vehicle_node.position = config.get_value("fleet", "position_%d" % i, vehicle_node.position)
+        vehicle_node.rotation.y = float(config.get_value("fleet", "rotation_%d" % i, vehicle_node.rotation.y))
+        var key := vehicle_node.get_instance_id()
+        vehicle_fuel[key] = clampf(float(config.get_value("fleet", "fuel_%d" % i, 100.0)), 0.0, 100.0)
+        vehicle_condition[key] = clampf(float(config.get_value("fleet", "condition_%d" % i, 100.0)), 0.0, 100.0)
+    graphics_preset_index = clampi(int(config.get_value("settings", "graphics_preset", graphics_preset_index)), 0, 2)
+    camera_follow_speed = clampf(float(config.get_value("settings", "camera_follow_speed", camera_follow_speed)), 2.0, 10.0)
+    movement_sensitivity = clampf(float(config.get_value("settings", "movement_sensitivity", movement_sensitivity)), 0.5, 1.8)
+    camera_close_view = bool(config.get_value("settings", "camera_close_view", camera_close_view))
+    camera_cockpit_view = bool(config.get_value("settings", "camera_cockpit_view", camera_cockpit_view))
+    if show_feedback and mission_label != null:
+        mission_label.text = "PROGRESSO CARREGADO • $%d • %d entregas" % [credits, mission_deliveries]
+
 func _build_main_menu(root: Control) -> void:
     main_menu_overlay = ColorRect.new()
     main_menu_overlay.name = "MainMenuOverlay"
@@ -2158,6 +2255,24 @@ func _build_settings_panel(root: Control) -> void:
             world_environment.environment.fog_enabled = enabled
     )
     content.add_child(fog)
+
+    var save_button := Button.new()
+    save_button.text = "SALVAR PROGRESSO"
+    save_button.custom_minimum_size = Vector2(0, 44)
+    save_button.pressed.connect(func(): _save_game(true))
+    content.add_child(save_button)
+
+    var load_button := Button.new()
+    load_button.text = "CARREGAR PROGRESSO SALVO"
+    load_button.custom_minimum_size = Vector2(0, 44)
+    load_button.pressed.connect(func(): _load_game(true))
+    content.add_child(load_button)
+
+    save_status_label = Label.new()
+    save_status_label.text = "Progresso salvo automaticamente a cada 25 segundos."
+    save_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    save_status_label.add_theme_font_size_override("font_size", 11)
+    content.add_child(save_status_label)
 
     var note := Label.new()
     note.text = "As opções gráficas ajudam a ajustar o desempenho do celular."
@@ -2451,6 +2566,10 @@ func _update_vehicle_telemetry(delta: float, drive: float) -> void:
     telemetry_label.text = detail
 
 func _process(delta: float) -> void:
+    save_clock += delta
+    if save_clock >= 25.0:
+        save_clock = 0.0
+        _save_game(false)
     _update_contextual_hud()
     _update_climate(delta)
     _update_weather(delta)
@@ -3122,7 +3241,19 @@ func _unload_truck_cargo() -> void:
     var reward := unloaded * 18
     credits += reward
     mission_deliveries += 1
-    mission_label.text = "ENTREGA CONCLUÍDA • %d unidades • +$%d | Saldo: $%d" % [unloaded, reward, credits]
+    contract_progress += unloaded
+    var contract_bonus := 0
+    while contract_stage < contract_targets.size() and contract_progress >= contract_targets[contract_stage]:
+        contract_progress -= contract_targets[contract_stage]
+        contract_bonus += contract_bonuses[contract_stage]
+        contract_stage += 1
+    credits += contract_bonus
+    var contract_text := "CONTRATO %d/%d" % [mini(contract_stage + 1, contract_targets.size()), contract_targets.size()] if contract_stage < contract_targets.size() else "TODOS OS CONTRATOS CONCLUÍDOS"
+    mission_label.text = "ENTREGA • %d un. • +$%d" % [unloaded, reward]
+    if contract_bonus > 0:
+        mission_label.text += " | BÔNUS +$%d" % contract_bonus
+    mission_label.text += " | %s • Saldo $%d" % [contract_text, credits]
+    _save_game(false)
 
 func _animate_material_transfer(amount: int) -> void:
     if excavator == null or truck == null or amount <= 0:
