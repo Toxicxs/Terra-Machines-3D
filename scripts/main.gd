@@ -147,6 +147,8 @@ var pile_remaining := 20
 var excavation_surface: MeshInstance3D
 var excavation_depth := 0.0
 var excavation_passes := 0
+var fill_deposit_units := 0
+var fill_deposit_mesh: MeshInstance3D
 var dozer_rollers: Array[MeshInstance3D] = []
 var machine_dust_emitters: Array[CPUParticles3D] = []
 var scoop_dust_emitter: CPUParticles3D
@@ -353,6 +355,7 @@ func _build_world() -> void:
     _make_box("WorkshopRoofTrim", Vector3(0, 5.08, -24), Vector3(24.5, 0.18, 12.5), Color(0.91, 0.59, 0.12))
     _make_box("FuelTank", Vector3(-17, 1.8, -8), Vector3(4, 3.6, 4), Color(0.85,0.55,0.12))
     material_pile = _make_box("MaterialPile", Vector3(16, 1.2, 14), Vector3(12, 2.4, 9), Color(0.48,0.36,0.23))
+    _create_fill_deposit()
     _create_excavation_surface()
     _make_box("DeliveryPad", Vector3(-14, 0.03, -17), Vector3(12, 0.08, 10), Color(0.72, 0.58, 0.2))
     _make_box("DeliveryMarker", Vector3(-14, 0.12, -17), Vector3(0.35, 0.12, 8), Color(0.95, 0.82, 0.25))
@@ -2863,6 +2866,7 @@ func _build_hud() -> void:
     _add_task_button(retro_tasks_hud, "RETRO: DESCARREGAR", _backhoe_dump)
     _add_task_button(retro_tasks_hud, "PÁ: DESCARREGAR", _loader_dump)
     _add_task_button(retro_tasks_hud, "DESCARREGAR NO CAMINHÃO", _unload_material)
+    _add_task_button(retro_tasks_hud, "FORMAR ATERRO", _unload_truck_to_fill)
     _build_main_menu(root)
     _build_world_map(root)
 
@@ -2942,6 +2946,7 @@ func _save_game(show_feedback: bool = true) -> void:
     config.set_value("progress", "contract_stage", contract_stage)
     config.set_value("progress", "contract_progress", contract_progress)
     config.set_value("progress", "pile_remaining", pile_remaining)
+    config.set_value("progress", "fill_deposit_units", fill_deposit_units)
     config.set_value("progress", "water_level", water_level)
     config.set_value("progress", "truck_load", truck.load_units if truck != null else 0)
     config.set_value("progress", "excavator_load", excavator.material_units if excavator != null else 0)
@@ -2984,6 +2989,8 @@ func _load_game(show_feedback: bool = false) -> void:
     contract_stage = clampi(int(config.get_value("progress", "contract_stage", contract_stage)), 0, contract_targets.size())
     contract_progress = maxi(0, int(config.get_value("progress", "contract_progress", contract_progress)))
     pile_remaining = clampi(int(config.get_value("progress", "pile_remaining", pile_remaining)), 0, 20)
+    fill_deposit_units = maxi(0, int(config.get_value("progress", "fill_deposit_units", fill_deposit_units)))
+    _update_fill_deposit_visual()
     water_level = clampf(float(config.get_value("progress", "water_level", water_level)), 0.0, 100.0)
     if truck != null:
         truck.load_units = clampi(int(config.get_value("progress", "truck_load", truck.load_units)), 0, truck.capacity)
@@ -3339,6 +3346,8 @@ func _update_contextual_hud() -> void:
             available = active_machine == backhoe
         elif caption == "PÁ: DESCARREGAR":
             available = active_machine == loader
+        elif caption == "FORMAR ATERRO":
+            available = active_machine == truck
         elif caption == "DESCARREGAR NO CAMINHÃO":
             available = active_machine == excavator
         control.visible = not on_foot and available
@@ -4218,6 +4227,72 @@ func _excavation_height(x: float, z: float) -> float:
     var bowl := pow(maxf(1.0 - distance_ratio, 0.0), 1.65) * excavation_depth
     var berm := exp(-pow((distance_ratio - 0.88) * 10.0, 2.0)) * minf(excavation_depth * 0.30, 0.055)
     return -bowl + berm
+
+
+func _create_fill_deposit() -> void:
+    fill_deposit_mesh = MeshInstance3D.new()
+    fill_deposit_mesh.name = "ConstructionFillDeposit"
+    var mound := SphereMesh.new()
+    mound.radius = 1.0
+    mound.height = 2.0
+    fill_deposit_mesh.mesh = mound
+    var soil := StandardMaterial3D.new()
+    soil.albedo_color = Color(0.43, 0.30, 0.18)
+    soil.roughness = 1.0
+    soil.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+    fill_deposit_mesh.material_override = soil
+    add_child(fill_deposit_mesh)
+    _update_fill_deposit_visual()
+    _make_box("FillZoneMarker", Vector3(46, 0.035, 15), Vector3(17, 0.07, 14), Color(0.56, 0.43, 0.27, 0.42))
+
+
+func _update_fill_deposit_visual() -> void:
+    if fill_deposit_mesh == null:
+        return
+    var units := float(fill_deposit_units)
+    fill_deposit_mesh.visible = fill_deposit_units > 0
+    fill_deposit_mesh.position = Vector3(46.0, 0.06 + minf(units * 0.018, 1.05), 15.0)
+    fill_deposit_mesh.scale = Vector3(2.0 + minf(units * 0.075, 3.2),
+        0.08 + minf(units * 0.018, 1.05), 1.65 + minf(units * 0.06, 2.7))
+
+
+func _unload_truck_to_fill() -> void:
+    if active_machine != truck:
+        mission_label.text = "Selecione o CAMINHÃO para formar o aterro"
+        return
+    if truck.global_position.distance_to(Vector3(46, 0, 15)) > 13.0:
+        mission_label.text = "Leve o caminhão até a área de ATERRO marcada no mapa"
+        return
+    var unloaded := truck.unload_cargo()
+    if unloaded <= 0:
+        mission_label.text = "CAÇAMBA VAZIA • Carregue terra antes de formar o aterro"
+        return
+    fill_deposit_units += unloaded
+    _update_fill_deposit_visual()
+    machine_audio.play_dump()
+    for i in range(mini(unloaded * 2, 16)):
+        var clod := MeshInstance3D.new()
+        var clod_mesh := SphereMesh.new()
+        clod_mesh.radius = 0.19 + float(i % 3) * 0.035
+        clod_mesh.height = 0.17
+        clod.mesh = clod_mesh
+        var clod_mat := StandardMaterial3D.new()
+        clod_mat.albedo_color = Color(0.39 + float(i % 3) * 0.025, 0.27, 0.16)
+        clod_mat.roughness = 1.0
+        clod.material_override = clod_mat
+        add_child(clod)
+        clod.global_position = truck.dump_bed_pivot.global_position + Vector3(
+            cos(float(i) * 2.4) * 0.45, 0.45 + float(i % 3) * 0.12, sin(float(i) * 2.4) * 0.45)
+        var target := Vector3(46.0 + cos(float(i) * 2.4) * 1.6,
+            0.25 + minf(float(fill_deposit_units) * 0.018, 1.0),
+            15.0 + sin(float(i) * 2.4) * 1.4)
+        var tween := create_tween()
+        tween.set_trans(Tween.TRANS_QUAD)
+        tween.set_ease(Tween.EASE_IN)
+        tween.tween_property(clod, "global_position", target, 0.48).set_delay(float(i % 4) * 0.04)
+        tween.tween_callback(clod.queue_free)
+    mission_label.text = "ATERRO FORMADO • +%d unidades • Total acumulado: %d" % [unloaded, fill_deposit_units]
+    _save_game(false)
 
 func _unload_truck_cargo() -> void:
     if active_machine != truck:
