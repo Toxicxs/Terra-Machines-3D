@@ -108,7 +108,11 @@ var movement_joystick: Control
 var loader: Node3D
 var service_truck: Node3D
 var grader: Node3D
+var grader_blade: MeshInstance3D
+var grader_blade_axis := 0.0
 var roller: Node3D
+var roller_drum: MeshInstance3D
+var roller_compaction_timer := 0.0
 var articulated_truck: Node3D
 var player_arm_left: Node3D
 var player_arm_right: Node3D
@@ -1275,6 +1279,7 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
         _vehicle_part(vehicle, Vector3(0, 0.55, 1.55), Vector3(2.7, 0.18, 0.22), Color(0.48, 0.50, 0.51))
         var blade := _vehicle_part(vehicle, Vector3(0, 0.62, 0.15), Vector3(2.15, 0.20, 1.15), Color(0.55, 0.57, 0.58))
         blade.rotation_degrees.y = -12.0
+        grader_blade = blade
         for side in [-1.0, 1.0]:
             for z in [-1.25, 0.0, 1.25]:
                 var wheel := MeshInstance3D.new()
@@ -1307,6 +1312,7 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
         steel.roughness = 0.38
         drum.material_override = steel
         vehicle.add_child(drum)
+        roller_drum = drum
         for side in [-1.0, 1.0]:
             var rear_wheel := MeshInstance3D.new()
             var rw := CylinderMesh.new()
@@ -1942,6 +1948,8 @@ func _build_hud() -> void:
     _add_hud_action(work_grid_hud, "CAÇAMBA PÁ -", "loader_open")
     _add_hud_action(work_grid_hud, "LÂMINA ▲", "blade_raise")
     _add_hud_action(work_grid_hud, "LÂMINA ▼", "blade_lower")
+    _add_hud_action(work_grid_hud, "NIVELADORA ▲", "grader_raise")
+    _add_hud_action(work_grid_hud, "NIVELADORA ▼", "grader_lower")
     _add_hud_action(work_grid_hud, "RETRO ▲", "backhoe_raise")
     _add_hud_action(work_grid_hud, "RETRO ▼", "backhoe_lower")
     _add_hud_action(work_grid_hud, "RETRO FECHAR", "backhoe_curl")
@@ -2242,6 +2250,8 @@ func _update_contextual_hud() -> void:
                 available = active_machine == loader
             "blade_raise", "blade_lower":
                 available = active_machine == machine
+            "grader_raise", "grader_lower":
+                available = active_machine == grader
             "backhoe_raise", "backhoe_lower", "backhoe_curl", "backhoe_open":
                 available = active_machine == backhoe
         control.visible = not on_foot and available
@@ -2327,6 +2337,8 @@ func _set_action(action: String, pressed: bool) -> void:
         "bucket_open": bucket_axis = -1.0 if pressed else 0.0
         "blade_raise": blade_axis = -1.0 if pressed else 0.0
         "blade_lower": blade_axis = 1.0 if pressed else 0.0
+        "grader_raise": grader_blade_axis = -1.0 if pressed else 0.0
+        "grader_lower": grader_blade_axis = 1.0 if pressed else 0.0
         "loader_raise": loader_boom_axis = -1.0 if pressed else 0.0
         "loader_lower": loader_boom_axis = 1.0 if pressed else 0.0
         "loader_curl": loader_bucket_axis = 1.0 if pressed else 0.0
@@ -2438,6 +2450,7 @@ func _process(delta: float) -> void:
         machine_audio.play_hydraulic()
     _animate_loader_tools(delta)
     _animate_backhoe(delta)
+    _animate_grader_and_roller(delta, applied_drive)
     if active_machine == service_truck and water_spraying and water_level > 0.0:
         water_particles.emitting = true
         water_level = maxf(0.0, water_level - delta * 2.2)
@@ -2488,6 +2501,40 @@ func _process(delta: float) -> void:
     else:
         mission_label.text = "MISSÃO 01 • Recolha material e abasteça o caminhão"
 
+
+func _animate_grader_and_roller(delta: float, drive: float) -> void:
+    if grader_blade != null:
+        var grader_target := 0.0
+        if active_machine == grader:
+            grader_target = 0.20 if grader_blade_axis > 0.1 else (-0.14 if grader_blade_axis < -0.1 else 0.0)
+        grader_blade.rotation.x = move_toward(grader_blade.rotation.x, grader_target, delta * 0.8)
+    if roller_drum != null and active_machine == roller and absf(drive) > 0.04:
+        roller_drum.rotate_object_local(Vector3.RIGHT, -drive * delta * 3.2)
+        roller_compaction_timer += delta
+        if roller_compaction_timer >= 0.32:
+            roller_compaction_timer = 0.0
+            _leave_compaction_mark()
+    else:
+        roller_compaction_timer = 0.0
+
+func _leave_compaction_mark() -> void:
+    if roller == null:
+        return
+    var mark := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = Vector3(1.55, 0.018, 1.05)
+    mark.mesh = mesh
+    mark.global_position = roller.global_position + roller.global_transform.basis.z * 1.9 + Vector3(0, 0.012, 0)
+    mark.global_rotation.y = roller.global_rotation.y
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color(0.34, 0.29, 0.22, 0.9)
+    mat.roughness = 1.0
+    mark.material_override = mat
+    add_child(mark)
+    track_marks.append(mark)
+    while track_marks.size() > 160:
+        var oldest: Node3D = track_marks.pop_front()
+        oldest.queue_free()
 
 func _animate_loader_tools(delta: float) -> void:
     if loader_boom == null:
