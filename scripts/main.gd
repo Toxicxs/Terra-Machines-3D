@@ -2065,8 +2065,6 @@ func _load_game(show_feedback: bool = false) -> void:
     if truck != null:
         truck.load_units = clampi(int(config.get_value("progress", "truck_load", truck.load_units)), 0, truck.capacity)
         truck.receive_material(0)
-        if truck.load_units > 0:
-            truck.receive_material(0)
     if excavator != null:
         excavator.material_units = clampi(int(config.get_value("progress", "excavator_load", excavator.material_units)), 0, excavator.max_material)
         excavator._update_bucket_load_visual()
@@ -2098,6 +2096,9 @@ func _load_game(show_feedback: bool = false) -> void:
     movement_sensitivity = clampf(float(config.get_value("settings", "movement_sensitivity", movement_sensitivity)), 0.5, 1.8)
     camera_close_view = bool(config.get_value("settings", "camera_close_view", camera_close_view))
     camera_cockpit_view = bool(config.get_value("settings", "camera_cockpit_view", camera_cockpit_view))
+    _apply_graphics_preset(graphics_preset_index)
+    if camera_button != null:
+        camera_button.text = "CÂMERA: CABINE" if camera_cockpit_view else ("CÂMERA: PRÓXIMA" if camera_close_view else "CÂMERA: EXTERNA")
     if show_feedback and mission_label != null:
         mission_label.text = "PROGRESSO CARREGADO • $%d • %d entregas" % [credits, mission_deliveries]
 
@@ -2695,14 +2696,11 @@ func _process(delta: float) -> void:
     var active_names := ["TRATOR DE ESTEIRA", "ESCAVADEIRA", "CAMINHÃO BASCULANTE", "PÁ-CARREGADEIRA", "CAMINHÃO-PIPA", "MOTONIVELADORA", "ROLO COMPACTADOR", "CAMINHÃO ARTICULADO", "RETROESCAVADEIRA"]
     var active_name: String = active_names[clampi(machine_mode, 0, active_names.size() - 1)]
     status_label.text = "%s | Escavadeira: %d/%d | Caminhão: %d/%d | $%d" % [active_name, excavator.material_units, excavator.max_material, truck.load_units, truck.capacity, credits]
-    if delivered >= 20:
-        mission_label.text = "MISSÃO CONCLUÍDA • 20 unidades entregues ao caminhão!"
-    elif delivered > 0:
-        mission_label.text = "MATERIAL ENTREGUE: %d/20 unidades • Continue a operação" % delivered
-    elif excavator.material_units > 0:
-        mission_label.text = "CARGA NA CAÇAMBA: %d/%d • Leve ao caminhão" % [excavator.material_units, excavator.max_material]
+    if contract_stage < contract_targets.size():
+        var target := contract_targets[contract_stage]
+        mission_label.text = "CONTRATO %d/3 • Entregue %d/%d unidades no estoque • Bônus: $%d" % [contract_stage + 1, contract_progress, target, contract_bonuses[contract_stage]]
     else:
-        mission_label.text = "MISSÃO 01 • Recolha material e abasteça o caminhão"
+        mission_label.text = "CONTRATOS CONCLUÍDOS • MODO LIVRE • Continue operando e ganhando por entrega"
 
 
 func _animate_grader_and_roller(delta: float, drive: float) -> void:
