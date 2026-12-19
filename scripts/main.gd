@@ -236,7 +236,7 @@ func _build_world() -> void:
     environment.tonemap_white = 1.15
     environment.fog_enabled = true
     environment.fog_light_color = Color(0.67, 0.79, 0.91)
-    environment.fog_density = 0.00085
+    environment.fog_density = 0.00042
     env.environment = environment
     add_child(env)
     var sun := DirectionalLight3D.new()
@@ -262,7 +262,7 @@ func _build_world() -> void:
     add_child(moon_visual)
     var ground := MeshInstance3D.new()
     var plane := PlaneMesh.new()
-    plane.size = Vector2(520, 520)
+    plane.size = Vector2(1200, 1200)
     ground.mesh = plane
     ground.position.y = -0.15
     var soil := StandardMaterial3D.new()
@@ -275,7 +275,7 @@ func _build_world() -> void:
     var floor_body := StaticBody3D.new()
     var collision := CollisionShape3D.new()
     var shape := BoxShape3D.new()
-    shape.size = Vector3(520, 0.3, 520)
+    shape.size = Vector3(1200, 0.3, 1200)
     collision.shape = shape
     collision.position.y = -0.15
     floor_body.add_child(collision)
@@ -309,6 +309,176 @@ func _build_world() -> void:
     _build_weather_objects()
     _build_mud_areas()
     _build_expanded_world()
+    _build_outer_world()
+
+func _build_outer_world() -> void:
+    # Continuação do mundo em escala de simulador de PC, com novos distritos.
+    var dirt := Color(0.34, 0.25, 0.17)
+    var routes := [
+        [Vector3(178, 0, 178), Vector3(350, 0, 290), 13.0],
+        [Vector3(-180, 0, 178), Vector3(-350, 0, 290), 13.0],
+        [Vector3(112, 0, -178), Vector3(350, 0, -300), 13.0],
+        [Vector3(-178, 0, -178), Vector3(-350, 0, -285), 12.0],
+        [Vector3(-350, 0, -285), Vector3(-390, 0, -80), 10.0],
+        [Vector3(350, 0, -300), Vector3(390, 0, -80), 11.0],
+        [Vector3(350, 0, 290), Vector3(390, 0, 80), 11.0],
+        [Vector3(-350, 0, 290), Vector3(-390, 0, 80), 11.0],
+        [Vector3(-390, 0, -80), Vector3(-390, 0, 80), 9.0],
+        [Vector3(390, 0, -80), Vector3(390, 0, 80), 9.0]
+    ]
+    for route in routes:
+        _make_compacted_strip(route[0], route[1], route[2], dirt)
+        var heading: Vector3 = (route[1] - route[0]).normalized()
+        var side := Vector3(heading.z, 0.0, -heading.x)
+        for track_side in [-1.0, 1.0]:
+            var track := _make_box("OuterRoadWheelRut", (route[0] + route[1]) * 0.5 + side * track_side * route[2] * 0.24 + Vector3(0, 0.026, 0), Vector3(0.22, 0.018, (route[1] - route[0]).length() * 0.96), Color(0.21, 0.15, 0.095))
+            track.rotation.y = atan2(heading.x, heading.z)
+
+    # Pequena cidade industrial: ruas, oficinas, casas, comércio e estacionamento.
+    _make_box("TownMainStreet", Vector3(365, 0.015, 285), Vector3(116, 0.08, 15), Color(0.24, 0.25, 0.24))
+    _make_box("TownCrossStreet", Vector3(365, 0.02, 285), Vector3(15, 0.09, 112), Color(0.24, 0.25, 0.24))
+    for i in range(12):
+        var side_x := -1.0 if i % 2 == 0 else 1.0
+        var block_x := 325.0 + float(i / 2) * 14.0
+        var block_z := 245.0 if side_x < 0.0 else 325.0
+        var height := 5.0 + float(i % 4) * 1.8
+        var facade := [Color(0.72,0.55,0.37), Color(0.62,0.67,0.65), Color(0.76,0.68,0.51), Color(0.48,0.57,0.62)][i % 4]
+        _make_box("TownBuilding", Vector3(block_x, height * 0.5, block_z), Vector3(10.5, height, 12.0), facade)
+        _make_box("TownRoof", Vector3(block_x, height + 0.12, block_z), Vector3(11.0, 0.25, 12.5), Color(0.25,0.29,0.31))
+        _make_box("TownShopWindow", Vector3(block_x, 1.45, block_z + (0.0 if side_x < 0.0 else -6.08)), Vector3(3.2, 1.5, 0.12), Color(0.16,0.37,0.48))
+    _make_box("TownServiceGarage", Vector3(415, 3.0, 285), Vector3(26, 6, 20), Color(0.31,0.38,0.42))
+    _make_box("TownGarageRoof", Vector3(415, 6.15, 285), Vector3(27, 0.3, 21), Color(0.88,0.57,0.15))
+    _make_box("TownFuelCanopy", Vector3(315, 4.2, 350), Vector3(22, 0.5, 13), Color(0.86,0.58,0.13))
+    for pump in range(3):
+        _make_box("TownFuelPump", Vector3(308 + float(pump) * 7, 1.1, 350), Vector3(1.2, 2.2, 1.0), Color(0.82,0.84,0.8))
+    for lamp_index in range(8):
+        var lamp_x := 310.0 + float(lamp_index % 4) * 36.0
+        var lamp_z := 225.0 + float(lamp_index / 4) * 120.0
+        _make_box("TownStreetLampPole", Vector3(lamp_x, 4.0, lamp_z), Vector3(0.18, 8.0, 0.18), Color(0.18,0.21,0.23))
+        _make_box("TownStreetLampHead", Vector3(lamp_x, 8.0, lamp_z - 1.0), Vector3(1.1,0.18,0.5), Color(0.94,0.83,0.56))
+
+    # Terminal de carga e zona industrial a nordeste.
+    _make_box("FreightYard", Vector3(390, 0.02, -325), Vector3(150, 0.14, 104), Color(0.38,0.32,0.25))
+    for row in range(3):
+        for col in range(7):
+            var px := 330.0 + float(col) * 18.0
+            var pz := -360.0 + float(row) * 22.0
+            var tint := [Color(0.18,0.35,0.42), Color(0.65,0.31,0.18), Color(0.35,0.43,0.27)][(row + col) % 3]
+            _make_box("FreightContainer", Vector3(px, 1.45, pz), Vector3(15.5,2.9,7.2), tint)
+            for rib in range(7):
+                _make_box("FreightContainerRib", Vector3(px - 6.5 + float(rib) * 2.0, 1.45, pz - 3.66), Vector3(0.09,2.5,0.08), Color(0.65,0.66,0.62))
+    _make_box("FreightWarehouse", Vector3(435, 5.0, -275), Vector3(46,10,24), Color(0.29,0.35,0.38))
+    _make_box("FreightWarehouseRoof", Vector3(435, 10.2, -275), Vector3(48,0.4,26), Color(0.84,0.54,0.13))
+    for crane in range(2):
+        var crane_x := 345.0 + float(crane) * 78.0
+        _make_box("YardCraneLeg", Vector3(crane_x, 8.0, -300), Vector3(0.8,16.0,0.8), Color(0.78,0.51,0.12))
+        _make_box("YardCraneBeam", Vector3(crane_x + 12.0, 16.0, -300), Vector3(25.0,0.8,0.8), Color(0.78,0.51,0.12))
+        _make_box("YardCraneBrace", Vector3(crane_x + 6.0, 12.0, -300), Vector3(0.35,8.0,0.35), Color(0.2,0.23,0.25))
+
+    # Fazenda e área de terraplenagem agrícola no sudoeste.
+    _make_box("FarmYard", Vector3(-370,0.02,315), Vector3(142,0.14,110), Color(0.48,0.39,0.25))
+    _make_box("FarmBarn", Vector3(-410,4.0,285), Vector3(34,8,24), Color(0.55,0.25,0.19))
+    _make_box("FarmBarnRoof", Vector3(-410,8.2,285), Vector3(36,0.5,26), Color(0.24,0.27,0.3))
+    for silo in range(3):
+        var silo_x := -350.0 + float(silo) * 17.0
+        var silo_mesh := MeshInstance3D.new()
+        var silo_shape := CylinderMesh.new()
+        silo_shape.top_radius = 3.0
+        silo_shape.bottom_radius = 3.5
+        silo_shape.height = 12.0
+        silo_mesh.mesh = silo_shape
+        silo_mesh.position = Vector3(silo_x,6.0,280)
+        var silo_mat := StandardMaterial3D.new()
+        silo_mat.albedo_color = Color(0.65,0.68,0.65)
+        silo_mat.metallic = 0.35
+        silo_mat.roughness = 0.62
+        silo_mesh.material_override = silo_mat
+        add_child(silo_mesh)
+        _make_box("FarmSiloRoof", Vector3(silo_x,12.2,280), Vector3(6.5,0.5,6.5), Color(0.34,0.39,0.4))
+    for field in range(6):
+        var field_x := -430.0 + float(field % 3) * 44.0
+        var field_z := 350.0 + float(field / 3) * 44.0
+        _make_box("PlowedField", Vector3(field_x,0.0,field_z), Vector3(38,0.035,34), Color(0.39,0.29,0.18))
+        for furrow in range(12):
+            _make_box("FieldFurrow", Vector3(field_x - 17.0 + float(furrow) * 3.0,0.035,field_z), Vector3(0.12,0.025,32), Color(0.25,0.19,0.13))
+
+    # Rio, margens e ponte rodoviária no extremo noroeste.
+    var river := MeshInstance3D.new()
+    var river_mesh := PlaneMesh.new()
+    river_mesh.size = Vector2(190,34)
+    river.mesh = river_mesh
+    river.position = Vector3(-365,-0.045,-315)
+    var water := StandardMaterial3D.new()
+    water.albedo_color = Color(0.12,0.37,0.49,0.86)
+    water.roughness = 0.18
+    water.metallic = 0.12
+    water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    water.cull_mode = BaseMaterial3D.CULL_DISABLED
+    river.material_override = water
+    add_child(river)
+    _make_box("RiverBridgeDeck", Vector3(-365,0.75,-315), Vector3(18,1.1,62), Color(0.35,0.36,0.34))
+    for bridge_side in [-1.0,1.0]:
+        _make_box("RiverBridgeRail", Vector3(-365 + bridge_side * 8.5,2.0,-315), Vector3(0.35,2.5,62), Color(0.2,0.24,0.26))
+        for pier in range(4):
+            _make_box("RiverBridgePier", Vector3(-365 + bridge_side * 5.5,-1.0,-339 + float(pier) * 16.0), Vector3(1.2,4.0,1.2), Color(0.38,0.4,0.39))
+
+    # Novo polo de extração e madeireira ao noroeste, com trilhas de serviço.
+    _make_box("RemoteMinePad", Vector3(-395,0.01,-110), Vector3(112,0.12,92), Color(0.43,0.33,0.23))
+    for pile in range(7):
+        var mound := MeshInstance3D.new()
+        var mound_mesh := SphereMesh.new()
+        mound_mesh.radius = 1.0
+        mound_mesh.height = 1.1
+        mound.mesh = mound_mesh
+        mound.position = Vector3(-435.0 + float(pile % 4) * 20.0,1.1,-130.0 + float(pile / 4) * 25.0)
+        mound.scale = Vector3(8.0,2.0,6.0)
+        var mound_mat := StandardMaterial3D.new()
+        mound_mat.albedo_color = Color(0.42,0.34,0.25)
+        mound_mat.roughness = 1.0
+        mound.material_override = mound_mat
+        add_child(mound)
+    _make_box("RemoteMineCrusher", Vector3(-360,4.0,-95), Vector3(22,8,18), Color(0.3,0.36,0.38))
+    _make_box("RemoteMineRoof", Vector3(-360,8.2,-95), Vector3(24,0.4,20), Color(0.88,0.56,0.12))
+
+    # Novas áreas verdes e estradas secundárias para dar escala sem lotar a cena.
+    for i in range(92):
+        var angle := float(i) * 2.399
+        var radius := 65.0 + float((i * 29) % 135)
+        var tree_pos := Vector3(0.0 + cos(angle) * radius,0.0,-430.0 + sin(angle) * radius * 0.55)
+        if absf(tree_pos.x) > 540.0 or absf(tree_pos.z) > 540.0:
+            continue
+        var trunk := MeshInstance3D.new()
+        var trunk_mesh := CylinderMesh.new()
+        trunk_mesh.top_radius = 0.22
+        trunk_mesh.bottom_radius = 0.34
+        trunk_mesh.height = 3.8 + float(i % 3) * 0.5
+        trunk.mesh = trunk_mesh
+        trunk.position = tree_pos + Vector3(0,trunk_mesh.height * 0.5,0)
+        var bark := StandardMaterial3D.new()
+        bark.albedo_color = Color(0.24,0.16,0.1)
+        trunk.material_override = bark
+        add_child(trunk)
+        var crown := MeshInstance3D.new()
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = 3.0 + float(i % 3) * 0.4
+        crown_mesh.height = 5.6 + float(i % 3) * 0.5
+        crown.mesh = crown_mesh
+        crown.position = tree_pos + Vector3(0,trunk_mesh.height + 1.5,0)
+        var leaf := StandardMaterial3D.new()
+        leaf.albedo_color = Color(0.16 + float(i % 3) * 0.04,0.35 + float(i % 4) * 0.04,0.13)
+        leaf.roughness = 1.0
+        leaf.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        crown.material_override = leaf
+        add_child(crown)
+
+    # Limite distante do mundo; a borda não aparece durante a exploração normal.
+    var boundary := Color(0.27,0.3,0.31)
+    for x in range(-560,561,28):
+        _make_box("DistantWorldPost", Vector3(float(x),1.0,-559), Vector3(0.18,2.0,0.18), boundary)
+        _make_box("DistantWorldPost", Vector3(float(x),1.0,559), Vector3(0.18,2.0,0.18), boundary)
+    for z in range(-532,533,28):
+        _make_box("DistantWorldPost", Vector3(-559,1.0,float(z)), Vector3(0.18,2.0,0.18), boundary)
+        _make_box("DistantWorldPost", Vector3(559,1.0,float(z)), Vector3(0.18,2.0,0.18), boundary)
 
 func _build_expanded_world() -> void:
     # Mundo aberto: quatro regiões de trabalho ligadas por estradas largas.
@@ -432,7 +602,7 @@ func _build_expanded_world() -> void:
         _make_box("OpenWorldRoadSign", Vector3(sign_x, 2.65, sign_z), Vector3(2.6, 1.1, 0.14), Color(0.88, 0.61, 0.14))
 
 func _build_perimeter_fences() -> void:
-    # Limite visual distante do mundo aberto, não cerca o canteiro central.
+    # Cerca do canteiro principal mantida; o limite externo fica no horizonte.
     var fence_mat := Color(0.28, 0.31, 0.32)
     for x in range(-240, 241, 10):
         _make_box("WorldBoundaryPost", Vector3(float(x), 1.0, -239.0), Vector3(0.18, 2.0, 0.18), fence_mat)
@@ -2372,7 +2542,7 @@ func _build_camera() -> void:
     follow_camera.current = true
     follow_camera.fov = 68.0
     follow_camera.near = 0.1
-    follow_camera.far = 620.0
+    follow_camera.far = 1450.0
     add_child(follow_camera)
     if player != null:
         follow_camera.global_position = player.global_position + Vector3(0, 2.8, 5.2)
