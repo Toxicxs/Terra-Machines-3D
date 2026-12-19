@@ -363,6 +363,22 @@ func _build_arm() -> void:
     arm_pivot = Node3D.new()
     arm_pivot.position = Vector3(0,0.75,2.05)
     boom_pivot.add_child(arm_pivot)
+    # Chapas laterais chanfradas e reforços longitudinais da lança principal.
+    for side in [-1.0, 1.0]:
+        var boom_side_plate := _box(boom_pivot, Vector3(side * 0.34, 0.52, 1.04),
+            Vector3(0.10, 0.48, 1.82), Color(0.78, 0.48, 0.095))
+        boom_side_plate.rotation.x = -0.12
+        var boom_lower_rib := _box(boom_pivot, Vector3(side * 0.37, 0.24, 1.02),
+            Vector3(0.10, 0.12, 1.65), Color(0.55, 0.36, 0.10))
+        boom_lower_rib.rotation.x = -0.12
+        # Tampas de inspeção e parafusos próximos às articulações.
+        for z_pos in [0.42, 1.62]:
+            var inspection := _box(boom_pivot, Vector3(side * 0.397, 0.55, z_pos),
+                Vector3(0.018, 0.22, 0.30), Color(0.9, 0.63, 0.16))
+            for bolt_y in [-0.07, 0.07]:
+                var bolt := _make_cylinder(boom_pivot, 0.025, 0.025, Color(0.72, 0.74, 0.75))
+                bolt.position = Vector3(side * 0.412, 0.55 + bolt_y, z_pos)
+                bolt.rotation.z = PI * 0.5
     for side in [-1.0, 1.0]:
         var hose_mat := Color(0.075, 0.085, 0.09)
         for segment_index in range(6):
@@ -389,7 +405,29 @@ func _build_arm() -> void:
     cutting_edge.material_override.metallic = 0.78
     cutting_edge.material_override.roughness = 0.54
     for side in [-1.0, 1.0]:
-        _box(bucket_pivot, Vector3(side * 0.49, -0.22, 0.28), Vector3(0.12, 0.55, 0.72), Color(0.24,0.26,0.27))
+        # Chapas laterais reforçadas, com borda superior inclinada e pivô externo.
+        var cheek := _box(bucket_pivot, Vector3(side * 0.49, -0.22, 0.28),
+            Vector3(0.12, 0.55, 0.72), Color(0.24,0.26,0.27))
+        cheek.rotation.x = -0.10
+        var cheek_rib := _box(bucket_pivot, Vector3(side * 0.555, -0.20, 0.34),
+            Vector3(0.025, 0.42, 0.50), Color(0.43,0.45,0.46))
+        cheek_rib.rotation.x = -0.10
+        var pivot_boss := _make_cylinder(bucket_pivot, 0.17, 0.19, Color(0.18,0.20,0.21))
+        pivot_boss.position = Vector3(side * 0.55, -0.02, -0.02)
+        pivot_boss.rotation.z = PI * 0.5
+        var pivot_cap := _make_cylinder(bucket_pivot, 0.105, 0.22, Color(0.62,0.64,0.65))
+        pivot_cap.position = Vector3(side * 0.56, -0.02, -0.02)
+        pivot_cap.rotation.z = PI * 0.5
+    # Fundo interno segmentado e nervuras externas de desgaste da caçamba.
+    for panel_index in range(3):
+        var floor_rib := _box(bucket_pivot, Vector3(-0.30 + float(panel_index) * 0.30, -0.47, 0.43),
+            Vector3(0.045, 0.055, 0.56), Color(0.39,0.41,0.42))
+        floor_rib.rotation.x = -0.18
+    for side in [-1.0, 1.0]:
+        for rib_index in range(3):
+            var wear_rib := _box(bucket_pivot, Vector3(side * 0.57, -0.24, 0.18 + float(rib_index) * 0.19),
+                Vector3(0.035, 0.38, 0.055), Color(0.49,0.50,0.49))
+            wear_rib.rotation.x = -0.10
     for tooth_index in range(5):
         var tooth := MeshInstance3D.new()
         var tooth_mesh := BoxMesh.new()
