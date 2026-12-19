@@ -1615,7 +1615,11 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
             rear_wheel.mesh = rw
             rear_wheel.position = Vector3(side * 1.08, 0.52, -1.15)
             rear_wheel.rotation_degrees.z = 90
-            rear_wheel.material_override = steel
+            var roller_wheel_mat := StandardMaterial3D.new()
+            roller_wheel_mat.albedo_color = Color(0.16, 0.18, 0.19)
+            roller_wheel_mat.metallic = 0.68
+            roller_wheel_mat.roughness = 0.42
+            rear_wheel.material_override = roller_wheel_mat
             vehicle.add_child(rear_wheel)
             fleet_wheels.append(rear_wheel)
             fleet_wheel_home_y[rear_wheel.get_instance_id()] = rear_wheel.position.y
@@ -1643,7 +1647,11 @@ func _build_fleet_vehicle(label: String, pos: Vector3, kind: int) -> Node3D:
         hitch_mesh.height = 0.42
         hitch.mesh = hitch_mesh
         hitch.position = Vector3(0, 1.10, -0.18)
-        hitch.material_override = steel
+        var hitch_material := StandardMaterial3D.new()
+        hitch_material.albedo_color = Color(0.42, 0.45, 0.47)
+        hitch_material.metallic = 0.78
+        hitch_material.roughness = 0.34
+        hitch.material_override = hitch_material
         vehicle.add_child(hitch)
         for side in [-1.0, 1.0]:
             _vehicle_part(vehicle, Vector3(side * 1.12, 0.95, 0.18),
