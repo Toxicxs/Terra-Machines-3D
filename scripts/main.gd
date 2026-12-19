@@ -144,6 +144,9 @@ var track_timer := 0.0
 var track_marks: Array[MeshInstance3D] = []
 var material_pile: MeshInstance3D
 var pile_remaining := 20
+var excavation_surface: MeshInstance3D
+var excavation_depth := 0.0
+var excavation_passes := 0
 var dozer_rollers: Array[MeshInstance3D] = []
 var machine_dust_emitters: Array[CPUParticles3D] = []
 var scoop_dust_emitter: CPUParticles3D
@@ -350,6 +353,7 @@ func _build_world() -> void:
     _make_box("WorkshopRoofTrim", Vector3(0, 5.08, -24), Vector3(24.5, 0.18, 12.5), Color(0.91, 0.59, 0.12))
     _make_box("FuelTank", Vector3(-17, 1.8, -8), Vector3(4, 3.6, 4), Color(0.85,0.55,0.12))
     material_pile = _make_box("MaterialPile", Vector3(16, 1.2, 14), Vector3(12, 2.4, 9), Color(0.48,0.36,0.23))
+    _create_excavation_surface()
     _make_box("DeliveryPad", Vector3(-14, 0.03, -17), Vector3(12, 0.08, 10), Color(0.72, 0.58, 0.2))
     _make_box("DeliveryMarker", Vector3(-14, 0.12, -17), Vector3(0.35, 0.12, 8), Color(0.95, 0.82, 0.25))
     for i in range(8):
@@ -3729,6 +3733,7 @@ func _loader_scoop() -> void:
     var collected := mini(2, mini(8 - loader_bucket_units, pile_remaining))
     loader_bucket_units += collected
     pile_remaining = maxi(pile_remaining - collected, 0)
+    _deform_soil_at(Vector3(16, 0, 14), collected)
     loader_bucket_fill.visible = loader_bucket_units > 0
     loader_bucket_fill.scale.y = 1.0 + float(loader_bucket_units) * 0.18
     var ratio := float(pile_remaining) / 20.0
@@ -4063,6 +4068,7 @@ func _scoop_material() -> void:
         return
     if excavator.scoop():
         pile_remaining -= 1
+        _deform_soil_at(Vector3(16, 0, 14), 1)
         machine_audio.play_scoop()
         scoop_dust_emitter.restart()
         scoop_dust_emitter.emitting = true
@@ -4153,6 +4159,65 @@ func _add_excavation_footprint() -> void:
     while excavation_marks.size() > 72:
         var oldest: Node3D = excavation_marks.pop_front()
         oldest.queue_free()
+
+
+func _create_excavation_surface() -> void:
+    excavation_surface = MeshInstance3D.new()
+    excavation_surface.name = "DeformableExcavationSurface"
+    var soil := StandardMaterial3D.new()
+    soil.albedo_color = Color(0.255, 0.176, 0.105)
+    soil.roughness = 1.0
+    soil.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+    soil.cull_mode = BaseMaterial3D.CULL_DISABLED
+    excavation_surface.material_override = soil
+    add_child(excavation_surface)
+    _rebuild_excavation_surface()
+
+
+func _deform_soil_at(world_center: Vector3, units: int) -> void:
+    if excavation_surface == null or units <= 0:
+        return
+    excavation_passes += units
+    excavation_depth = minf(float(excavation_passes) * 0.012, 0.22)
+    _rebuild_excavation_surface()
+
+
+func _rebuild_excavation_surface() -> void:
+    if excavation_surface == null:
+        return
+    # Malha local de solo com depressão progressiva e uma pequena borda de material solto.
+    # O patch fica ligeiramente acima do terreno-base para permanecer visível no Android.
+    var tool := SurfaceTool.new()
+    tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var segments := 28
+    var half_x := 10.0
+    var half_z := 8.0
+    for z in range(segments):
+        for x in range(segments):
+            var x0 := -half_x + (float(x) / float(segments)) * half_x * 2.0
+            var x1 := -half_x + (float(x + 1) / float(segments)) * half_x * 2.0
+            var z0 := -half_z + (float(z) / float(segments)) * half_z * 2.0
+            var z1 := -half_z + (float(z + 1) / float(segments)) * half_z * 2.0
+            var a := Vector3(x0, _excavation_height(x0, z0), z0)
+            var b := Vector3(x1, _excavation_height(x1, z0), z0)
+            var c := Vector3(x0, _excavation_height(x0, z1), z1)
+            var d := Vector3(x1, _excavation_height(x1, z1), z1)
+            tool.add_vertex(a)
+            tool.add_vertex(c)
+            tool.add_vertex(b)
+            tool.add_vertex(b)
+            tool.add_vertex(c)
+            tool.add_vertex(d)
+    tool.generate_normals()
+    excavation_surface.mesh = tool.commit()
+    excavation_surface.position = Vector3(16.0, 0.018, 14.0)
+
+
+func _excavation_height(x: float, z: float) -> float:
+    var distance_ratio := sqrt((x * x) / 64.0 + (z * z) / 42.25)
+    var bowl := pow(maxf(1.0 - distance_ratio, 0.0), 1.65) * excavation_depth
+    var berm := exp(-pow((distance_ratio - 0.88) * 10.0, 2.0)) * minf(excavation_depth * 0.30, 0.055)
+    return -bowl + berm
 
 func _unload_truck_cargo() -> void:
     if active_machine != truck:
@@ -4448,6 +4513,7 @@ func _backhoe_scoop() -> void:
     var amount := mini(2, mini(6 - backhoe_load, pile_remaining))
     backhoe_load += amount
     pile_remaining -= amount
+    _deform_soil_at(Vector3(16, 0, 14), amount)
     backhoe_fill.visible = backhoe_load > 0
     backhoe_fill.scale.y = 1.0 + float(backhoe_load) * 0.12
     var ratio := float(pile_remaining) / 20.0
