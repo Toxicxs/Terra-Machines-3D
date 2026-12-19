@@ -350,7 +350,7 @@ func _build_perimeter_fences() -> void:
     # Contraventamentos discretos para reforçar visualmente os cantos da cerca.
     for corner_x in [-41.0, 41.0]:
         for corner_z in [-39.0, 39.0]:
-            brace := _make_box("FenceCornerBrace",
+            var brace := _make_box("FenceCornerBrace",
                 Vector3(corner_x * 0.97, 1.0, corner_z * 0.97),
                 Vector3(0.14, 1.25, 0.14), Color(0.22, 0.25, 0.26))
             brace.rotation_degrees.z = 24.0 if corner_x < 0.0 else -24.0
