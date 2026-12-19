@@ -2665,6 +2665,35 @@ func _add_excavation_footprint() -> void:
     add_child(footprint)
     excavation_marks.append(footprint)
 
+    # Pequena depressão radial no solo: a caçamba deixa uma cavidade visível,
+    # em vez de apenas uma mancha plana. A malha é leve e limitada pelo histórico.
+    var crater := MeshInstance3D.new()
+    crater.name = "FreshExcavationCrater"
+    var crater_surface := SurfaceTool.new()
+    crater_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var crater_segments := 14
+    var crater_radius := 1.08
+    var crater_center := Vector3(0.0, -0.105, 0.0)
+    for segment in range(crater_segments):
+        var angle_a := TAU * float(segment) / float(crater_segments)
+        var angle_b := TAU * float(segment + 1) / float(crater_segments)
+        var edge_a := Vector3(cos(angle_a) * crater_radius, 0.0, sin(angle_a) * crater_radius)
+        var edge_b := Vector3(cos(angle_b) * crater_radius, 0.0, sin(angle_b) * crater_radius)
+        crater_surface.add_vertex(crater_center)
+        crater_surface.add_vertex(edge_b)
+        crater_surface.add_vertex(edge_a)
+    crater_surface.generate_normals()
+    crater.mesh = crater_surface.commit()
+    crater.position = Vector3(bucket_world.x, 0.035, bucket_world.z)
+    crater.rotation.y = excavator.global_rotation.y
+    var crater_material := StandardMaterial3D.new()
+    crater_material.albedo_color = Color(0.17, 0.115, 0.068)
+    crater_material.roughness = 1.0
+    crater_material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+    crater.material_override = crater_material
+    add_child(crater)
+    excavation_marks.append(crater)
+
     # Dois sulcos laterais e pequenos torrões acompanham a orientação da máquina.
     for clump_index in range(4):
         var offset := side * ((float(clump_index % 2) - 0.5) * 0.92)
