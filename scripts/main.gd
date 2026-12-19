@@ -2767,18 +2767,23 @@ func _animate_dozer_tracks(drive: float, delta: float) -> void:
 func _leave_tracks() -> void:
     if active_machine == null:
         return
-    var is_truck := active_machine == truck
-    var spacing := 1.18 if is_truck else 1.55
-    var length := 0.95 if is_truck else 1.35
+    var is_truck := active_machine == truck or active_machine == articulated_truck
+    var is_tracked_machine := active_machine == machine or active_machine == roller
+    var in_mud := _is_in_mud(active_machine.global_position)
+    var spacing := 1.18 if is_truck else (1.42 if is_tracked_machine else 1.05)
+    var length := 0.95 if is_truck else (1.55 if is_tracked_machine else 1.05)
+    var imprint_width := 0.24 if is_truck else (0.52 if is_tracked_machine else 0.30)
     for side in [-1.0, 1.0]:
         var mark := MeshInstance3D.new()
         var mesh := BoxMesh.new()
-        mesh.size = Vector3(0.24 if is_truck else 0.48, 0.025, length)
+        # Esteiras deixam marcas largas e contínuas; pneus deixam marcas
+        # estreitas. Na lama, o sulco fica mais escuro e um pouco mais fundo.
+        mesh.size = Vector3(imprint_width, 0.025, length)
         mark.mesh = mesh
-        mark.global_position = active_machine.global_position + active_machine.global_transform.basis.x * side * spacing + Vector3(0, 0.015, 0) + active_machine.global_transform.basis.z * 1.0
+        mark.global_position = active_machine.global_position + active_machine.global_transform.basis.x * side * spacing + Vector3(0, 0.008, 0) + active_machine.global_transform.basis.z * 1.0
         mark.global_rotation.y = active_machine.global_rotation.y
         var material := StandardMaterial3D.new()
-        material.albedo_color = Color(0.16, 0.12, 0.085, 0.82)
+        material.albedo_color = Color(0.085, 0.065, 0.045, 0.92) if in_mud else Color(0.19, 0.145, 0.095, 0.78)
         material.roughness = 1.0
         mark.material_override = material
         add_child(mark)
