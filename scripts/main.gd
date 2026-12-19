@@ -1938,6 +1938,8 @@ func _build_hud() -> void:
     _add_hud_action(work_grid_hud, "CAÇAMBA -", "bucket_open")
     _add_hud_action(work_grid_hud, "LANÇA PÁ ▲", "loader_raise")
     _add_hud_action(work_grid_hud, "LANÇA PÁ ▼", "loader_lower")
+    _add_hud_action(work_grid_hud, "CAÇAMBA PÁ +", "loader_curl")
+    _add_hud_action(work_grid_hud, "CAÇAMBA PÁ -", "loader_open")
     _add_hud_action(work_grid_hud, "LÂMINA ▲", "blade_raise")
     _add_hud_action(work_grid_hud, "LÂMINA ▼", "blade_lower")
     _add_hud_action(work_grid_hud, "RETRO ▲", "backhoe_raise")
@@ -1974,7 +1976,7 @@ func _build_hud() -> void:
     _add_task_button(retro_tasks_hud, "RETRO: RECOLHER", _backhoe_scoop)
     _add_task_button(retro_tasks_hud, "RETRO: DESCARREGAR", _backhoe_dump)
     _add_task_button(retro_tasks_hud, "PÁ: DESCARREGAR", _loader_dump)
-    _add_task_button(retro_tasks_hud, "ENTREGAR", _unload_material)
+    _add_task_button(retro_tasks_hud, "DESCARREGAR NO CAMINHÃO", _unload_material)
     _build_main_menu(root)
 
 func _build_main_menu(root: Control) -> void:
@@ -2236,7 +2238,7 @@ func _update_contextual_hud() -> void:
         match action:
             "arm_raise", "arm_lower", "bucket_curl", "bucket_open":
                 available = active_machine == excavator
-            "loader_raise", "loader_lower":
+            "loader_raise", "loader_lower", "loader_curl", "loader_open":
                 available = active_machine == loader
             "blade_raise", "blade_lower":
                 available = active_machine == machine
@@ -2269,7 +2271,7 @@ func _update_contextual_hud() -> void:
             available = active_machine == backhoe
         elif caption == "PÁ: DESCARREGAR":
             available = active_machine == loader
-        elif caption == "ENTREGAR":
+        elif caption == "DESCARREGAR NO CAMINHÃO":
             available = active_machine == excavator
         control.visible = not on_foot and available
         retro_visible = retro_visible or control.visible
@@ -2290,6 +2292,7 @@ func _add_task_button(parent: HBoxContainer, caption: String, callback: Callable
     button.text = caption
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.custom_minimum_size = Vector2(0, 46)
+    button.add_theme_font_size_override("font_size", 12)
     _style_hud_button(button)
     button.pressed.connect(callback)
     button.set_meta("task_caption", caption)
