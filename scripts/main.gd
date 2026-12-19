@@ -192,6 +192,7 @@ func _ready() -> void:
     _build_vehicle()
     _build_equipment()
     _build_visual_depth_pass()
+    _build_tree_depth_pass()
     _load_game()
     _build_exhaust_effects()
     _build_fleet_lighting()
@@ -413,6 +414,75 @@ func _build_vegetation() -> void:
             grass_blade.rotation_degrees.z = float((i * 13 + blade * 19) % 42) - 21.0
             grass_blade.rotation_degrees.y = float((i * 31 + blade * 57) % 180)
             wind_nodes.append(grass_blade)
+
+func _build_tree_depth_pass() -> void:
+    # Galhos estruturais e raízes expostas quebram a aparência de tronco com esfera.
+    var tree_positions := [
+        Vector3(-34, 0, -29), Vector3(-36, 0, 27), Vector3(34, 0, -31),
+        Vector3(36, 0, 29), Vector3(-25, 0, 35), Vector3(24, 0, 35)
+    ]
+    for tree_index in range(tree_positions.size()):
+        var origin: Vector3 = tree_positions[tree_index]
+        var bark := StandardMaterial3D.new()
+        bark.albedo_color = Color(0.20 + float(tree_index % 3) * 0.025, 0.125, 0.07)
+        bark.roughness = 1.0
+        var leaf_dark := StandardMaterial3D.new()
+        leaf_dark.albedo_color = Color(0.105 + float(tree_index % 3) * 0.025, 0.31 + float(tree_index % 2) * 0.045, 0.09)
+        leaf_dark.roughness = 1.0
+        leaf_dark.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+        var leaf_light := StandardMaterial3D.new()
+        leaf_light.albedo_color = Color(0.26, 0.49 + float(tree_index % 2) * 0.04, 0.13)
+        leaf_light.roughness = 1.0
+        leaf_light.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+
+        for branch_index in range(4):
+            var side := -1.0 if branch_index % 2 == 0 else 1.0
+            var branch_start := origin + Vector3(0, 1.0 + float(branch_index) * 0.22, 0)
+            var branch_end := origin + Vector3(side * (0.65 + float(branch_index % 2) * 0.18),
+                2.05 + float(branch_index) * 0.16, (0.22 if branch_index < 2 else -0.22))
+            var branch_vector := branch_end - branch_start
+            var branch := MeshInstance3D.new()
+            var branch_mesh := CylinderMesh.new()
+            branch_mesh.top_radius = 0.055
+            branch_mesh.bottom_radius = 0.105
+            branch_mesh.height = branch_vector.length()
+            branch.mesh = branch_mesh
+            branch.position = (branch_start + branch_end) * 0.5
+            branch.quaternion = Quaternion(Vector3.UP, branch_vector.normalized())
+            branch.material_override = bark
+            add_child(branch)
+
+        # Folhagem em grupos irregulares, com variação de tamanho e dois tons.
+        for cluster_index in range(7):
+            var angle := TAU * float(cluster_index) / 7.0 + float(tree_index) * 0.37
+            var ring := 0.48 + float(cluster_index % 3) * 0.16
+            var cluster := MeshInstance3D.new()
+            var cluster_mesh := SphereMesh.new()
+            cluster_mesh.radius = 0.72 if cluster_index % 2 == 0 else 0.58
+            cluster_mesh.height = 1.18 if cluster_index % 2 == 0 else 0.98
+            cluster.mesh = cluster_mesh
+            cluster.position = origin + Vector3(cos(angle) * ring, 2.78 + float(cluster_index % 3) * 0.22, sin(angle) * ring)
+            cluster.scale = Vector3(1.0 + float(cluster_index % 2) * 0.18, 0.92, 0.9)
+            cluster.material_override = leaf_light if cluster_index % 3 == 0 else leaf_dark
+            add_child(cluster)
+
+        # Raízes grossas saindo do solo, integradas ao tronco.
+        for root_index in range(4):
+            var root_angle := TAU * float(root_index) / 4.0
+            var root_end := origin + Vector3(cos(root_angle) * 0.68, 0.07, sin(root_angle) * 0.68)
+            var root_start := origin + Vector3(0, 0.48, 0)
+            var root_vector := root_end - root_start
+            var root := MeshInstance3D.new()
+            var root_mesh := CylinderMesh.new()
+            root_mesh.top_radius = 0.035
+            root_mesh.bottom_radius = 0.14
+            root_mesh.height = root_vector.length()
+            root.mesh = root_mesh
+            root.position = (root_start + root_end) * 0.5
+            root.quaternion = Quaternion(Vector3.UP, root_vector.normalized())
+            root.material_override = bark
+            add_child(root)
+
 
 func _build_site_signage() -> void:
     _make_box("WarningSignPost", Vector3(-25, 1.35, -25), Vector3(0.14, 2.7, 0.14), Color(0.24, 0.26, 0.27))
