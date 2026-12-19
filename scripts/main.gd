@@ -2694,6 +2694,40 @@ func _add_excavation_footprint() -> void:
     add_child(crater)
     excavation_marks.append(crater)
 
+    # A borda irregular de terra solta dá volume à escavação e ajuda a leitura
+    # da profundidade sem adicionar física pesada ou colisores extras.
+    var rim := MeshInstance3D.new()
+    rim.name = "ExcavationSoilRim"
+    var rim_surface := SurfaceTool.new()
+    rim_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var rim_segments := 16
+    for segment in range(rim_segments):
+        var angle_a := TAU * float(segment) / float(rim_segments)
+        var angle_b := TAU * float(segment + 1) / float(rim_segments)
+        var variation_a := 0.035 * sin(float(segment) * 2.7)
+        var variation_b := 0.035 * sin(float(segment + 1) * 2.7)
+        var inner_a := Vector3(cos(angle_a) * 0.94, 0.075 + variation_a, sin(angle_a) * 0.94)
+        var inner_b := Vector3(cos(angle_b) * 0.94, 0.075 + variation_b, sin(angle_b) * 0.94)
+        var outer_a := Vector3(cos(angle_a) * 1.28, 0.012, sin(angle_a) * 1.28)
+        var outer_b := Vector3(cos(angle_b) * 1.28, 0.012, sin(angle_b) * 1.28)
+        rim_surface.add_vertex(inner_a)
+        rim_surface.add_vertex(outer_b)
+        rim_surface.add_vertex(outer_a)
+        rim_surface.add_vertex(inner_a)
+        rim_surface.add_vertex(inner_b)
+        rim_surface.add_vertex(outer_b)
+    rim_surface.generate_normals()
+    rim.mesh = rim_surface.commit()
+    rim.position = Vector3(bucket_world.x, 0.025, bucket_world.z)
+    rim.rotation.y = excavator.global_rotation.y
+    var rim_material := StandardMaterial3D.new()
+    rim_material.albedo_color = Color(0.31, 0.205, 0.12)
+    rim_material.roughness = 1.0
+    rim_material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+    rim.material_override = rim_material
+    add_child(rim)
+    excavation_marks.append(rim)
+
     # Dois sulcos laterais e pequenos torrões acompanham a orientação da máquina.
     for clump_index in range(4):
         var offset := side * ((float(clump_index % 2) - 0.5) * 0.92)
