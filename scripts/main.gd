@@ -66,6 +66,9 @@ var settings_overlay: ColorRect
 var settings_open := false
 
 var camera_close_view := false
+var camera_cockpit_view := false
+var camera_follow_speed := 5.0
+var camera_button: Button
 var main_menu_overlay: ColorRect
 var graphics_preset_index := 1
 var status_label: Label
@@ -1840,20 +1843,20 @@ func _build_hud() -> void:
     _style_hud_button(enter_button)
     root.add_child(enter_button)
 
-    var view_button := Button.new()
-    view_button.text = "CÂMERA"
-    view_button.anchor_left = 1.0
-    view_button.anchor_top = 0.0
-    view_button.anchor_right = 1.0
-    view_button.anchor_bottom = 0.0
-    view_button.offset_left = -174
-    view_button.offset_top = 180
-    view_button.offset_right = -18
-    view_button.offset_bottom = 222
-    view_button.custom_minimum_size = Vector2(156, 42)
-    view_button.pressed.connect(_toggle_camera_view)
-    _style_hud_button(view_button)
-    root.add_child(view_button)
+    camera_button = Button.new()
+    camera_button.text = "CÂMERA: EXTERNA"
+    camera_button.anchor_left = 1.0
+    camera_button.anchor_top = 0.0
+    camera_button.anchor_right = 1.0
+    camera_button.anchor_bottom = 0.0
+    camera_button.offset_left = -174
+    camera_button.offset_top = 180
+    camera_button.offset_right = -18
+    camera_button.offset_bottom = 222
+    camera_button.custom_minimum_size = Vector2(156, 42)
+    camera_button.pressed.connect(_toggle_camera_view)
+    _style_hud_button(camera_button)
+    root.add_child(camera_button)
 
     var settings_button := Button.new()
     settings_button.text = "⚙ CONFIG."
@@ -2065,6 +2068,18 @@ func _build_settings_panel(root: Control) -> void:
     preset_picker.select(graphics_preset_index)
     preset_picker.item_selected.connect(_apply_graphics_preset)
     content.add_child(preset_picker)
+
+    var camera_speed_label := Label.new()
+    camera_speed_label.text = "Velocidade de acompanhamento da câmera"
+    content.add_child(camera_speed_label)
+    var camera_speed_slider := HSlider.new()
+    camera_speed_slider.min_value = 2.0
+    camera_speed_slider.max_value = 10.0
+    camera_speed_slider.step = 0.5
+    camera_speed_slider.value = camera_follow_speed
+    camera_speed_slider.custom_minimum_size = Vector2(0, 30)
+    camera_speed_slider.value_changed.connect(func(value: float): camera_follow_speed = value)
+    content.add_child(camera_speed_slider)
 
     var volume_label := Label.new()
     volume_label.text = "Volume geral"
@@ -2675,7 +2690,18 @@ func _select_machine(index: int) -> void:
     _update_camera(0.0)
 
 func _toggle_camera_view() -> void:
-    camera_close_view = not camera_close_view
+    if not camera_close_view and not camera_cockpit_view:
+        camera_close_view = true
+        camera_cockpit_view = false
+        camera_button.text = "CÂMERA: PRÓXIMA"
+    elif camera_close_view:
+        camera_close_view = false
+        camera_cockpit_view = true
+        camera_button.text = "CÂMERA: CABINE"
+    else:
+        camera_close_view = false
+        camera_cockpit_view = false
+        camera_button.text = "CÂMERA: EXTERNA"
     _update_camera(0.0)
 
 func _update_camera(delta: float) -> void:
@@ -2684,14 +2710,22 @@ func _update_camera(delta: float) -> void:
     var target: Vector3
     var desired: Vector3
     if on_foot and player != null:
+        follow_camera.fov = 68.0
         target = player.global_position + Vector3(0, 1.35, 0)
         desired = player.global_position + player.global_transform.basis.z * 5.2 + Vector3(0, 2.8, 0)
     elif active_machine != null:
-        target = active_machine.global_position + Vector3(0, 1.4, 0)
-        desired = active_machine.global_position + active_machine.global_transform.basis.z * (5.4 if camera_close_view else 10.0) + Vector3(0, 2.6 if camera_close_view else 6.5, 0)
+        if camera_cockpit_view:
+            # Ponto de vista interno aproximado, alinhado à direção frontal da máquina.
+            follow_camera.fov = 76.0
+            desired = active_machine.to_global(Vector3(0, 2.05, 0.28))
+            target = active_machine.to_global(Vector3(0, 2.0, -9.0))
+        else:
+            follow_camera.fov = 68.0
+            target = active_machine.global_position + Vector3(0, 1.4, 0)
+            desired = active_machine.global_position + active_machine.global_transform.basis.z * (5.4 if camera_close_view else 10.0) + Vector3(0, 2.6 if camera_close_view else 6.5, 0)
     else:
         return
-    follow_camera.global_position = follow_camera.global_position.lerp(desired, clampf(delta * 5.0, 0.0, 1.0))
+    follow_camera.global_position = follow_camera.global_position.lerp(desired, clampf(delta * camera_follow_speed, 0.0, 1.0))
     follow_camera.look_at(target, Vector3.UP)
 
 
