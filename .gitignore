@@ -1,6 +1,3 @@
-.godot/
-.export/
-*.apk
-*.aab
-*.keystore
-*.jks
+/.godot/
+/build/
+*.tmp
