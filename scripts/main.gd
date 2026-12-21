@@ -10,6 +10,9 @@ var bucket: Node3D
 var camera: Camera3D
 var truck_wheels: Array[MeshInstance3D] = []
 var cargo_visual: MeshInstance3D
+var dump_bed: Node3D
+var dumped_soil: MeshInstance3D
+var deposited_soil := 0
 var cargo := 0
 var credits := 250
 var throttle := 0.0
@@ -82,6 +85,16 @@ func _build_world() -> void:
 		_box(self, Vector3(1.0, 3.0, WORLD_SIZE), Vector3(x, 1.1, 0), Color("#6d5038"))
 	_box(self, Vector3(8, 0.3, 6), Vector3(0, -0.02, -10), Color("#c49a61"))
 	_box(self, Vector3(7, 0.25, 5), Vector3(11, 0.05, 5), Color("#777b78"))
+	var pile_mesh := SphereMesh.new()
+	pile_mesh.radius = 0.85
+	pile_mesh.height = 0.65
+	dumped_soil = MeshInstance3D.new()
+	dumped_soil.name = "DumpedSoilPile"
+	dumped_soil.mesh = pile_mesh
+	dumped_soil.position = Vector3(11, 0.48, 5)
+	dumped_soil.material_override = _mat(Color("#80552f"))
+	dumped_soil.visible = false
+	add_child(dumped_soil)
 	_add_sun()
 
 func _add_sun() -> void:
@@ -143,18 +156,25 @@ func _build_truck() -> void:
 	_box(truck, Vector3(2.0, 0.7, 3.0), Vector3(0, 0.85, 0), Color("#d94d2b"))
 	_box(truck, Vector3(1.65, 1.25, 1.0), Vector3(0, 1.65, -0.85), Color("#e6a52d"))
 	_box(truck, Vector3(1.35, 0.9, 0.1), Vector3(0, 1.8, -1.38), Color("#8fc4d5"))
-	_box(truck, Vector3(1.9, 0.2, 1.7), Vector3(0, 1.45, 0.65), Color("#a7a7a0"))
-	# A visible soil mound makes collected material readable on the truck bed.
+	dump_bed = Node3D.new()
+	dump_bed.name = "TiltingDumpBed"
+	dump_bed.position = Vector3(0, 1.48, 0.65)
+	truck.add_child(dump_bed)
+	_box(dump_bed, Vector3(1.9, 0.2, 1.7), Vector3.ZERO, Color("#a7a7a0"))
+	_box(dump_bed, Vector3(0.12, 0.65, 1.7), Vector3(-0.92, 0.3, 0), Color("#777d80"))
+	_box(dump_bed, Vector3(0.12, 0.65, 1.7), Vector3(0.92, 0.3, 0), Color("#777d80"))
+	_box(dump_bed, Vector3(1.9, 0.65, 0.12), Vector3(0, 0.3, 0.8), Color("#777d80"))
+	# The soil mound is attached to the tilting bed.
 	var soil_mesh := SphereMesh.new()
 	soil_mesh.radius = 0.72
 	soil_mesh.height = 0.55
 	cargo_visual = MeshInstance3D.new()
 	cargo_visual.name = "VisibleCargo"
 	cargo_visual.mesh = soil_mesh
-	cargo_visual.position = Vector3(0, 1.82, 0.65)
+	cargo_visual.position = Vector3(0, 0.42, 0)
 	cargo_visual.material_override = _mat(Color("#80552f"))
 	cargo_visual.visible = false
-	truck.add_child(cargo_visual)
+	dump_bed.add_child(cargo_visual)
 	for x in [-1.05, 1.05]:
 		for z in [-0.95, 0.95]:
 			var wheel := _cylinder(truck, 0.48, 0.28, Vector3(x, 0.48, z), Color("#25282a"))
@@ -210,14 +230,14 @@ func _build_ui() -> void:
 	dig.pressed.connect(_dig)
 	layer.add_child(dig)
 	var sell := Button.new()
-	sell.text = "VENDER CARGA"
+	sell.text = "DESCARREGAR"
 	sell.size = Vector2(160, 62)
 	sell.anchor_left = 1
 	sell.anchor_right = 1
 	sell.anchor_top = 1
 	sell.anchor_bottom = 1
 	sell.position = Vector2(-185, -165)
-	sell.pressed.connect(_sell)
+	sell.pressed.connect(_unload)
 	layer.add_child(sell)
 
 func _make_joint_button(layer: CanvasLayer, caption: String, offset: Vector2, joint: Node3D, direction: float) -> void:
@@ -278,17 +298,31 @@ func _dig() -> void:
 	_update_hud()
 	action_label.text = "Terra coletada! Carga: %d%%" % cargo
 
-func _sell() -> void:
+func _unload() -> void:
 	if cargo <= 0:
 		action_label.text = "O caminhão está vazio. Escave primeiro!"
 		return
 	if truck.global_position.distance_to(Vector3(11, 0, 5)) > 8.0:
 		action_label.text = "Leve o caminhão até a área de descarga."
 		return
-	credits += cargo * 4
+	var delivered_load := cargo
 	cargo = 0
 	_update_hud()
-	action_label.text = "Carga vendida! Você recebeu créditos."
+	action_label.text = "Basculando a caçamba do caminhão..."
+	var tween := create_tween()
+	tween.tween_property(dump_bed, "rotation:x", -0.62, 0.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(_finish_unload.bind(delivered_load))
+	tween.tween_interval(0.25)
+	tween.tween_property(dump_bed, "rotation:x", 0.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _finish_unload(delivered_load: int) -> void:
+	deposited_soil = mini(deposited_soil + delivered_load, 100)
+	var pile_scale := 0.35 + float(deposited_soil) / 100.0 * 1.1
+	dumped_soil.visible = true
+	dumped_soil.scale = Vector3(pile_scale, pile_scale, pile_scale)
+	credits += delivered_load * 4
+	_update_hud()
+	action_label.text = "Descarga concluída! +$%d créditos." % (delivered_load * 4)
 
 func _update_hud() -> void:
 	if hud_label:
