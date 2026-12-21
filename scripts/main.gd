@@ -84,7 +84,16 @@ func _add_sun() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
-	e.sky = Sky.new()
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("#4b91c8")
+	sky_material.sky_horizon_color = Color("#d9c49b")
+	sky_material.ground_bottom_color = Color("#594936")
+	sky_material.ground_horizon_color = Color("#b99a72")
+	sky_material.sun_angle_max = 18.0
+	sky_material.use_debanding = true
+	sky.sky_material = sky_material
+	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("#b9c8d4")
 	e.ambient_light_energy = 0.65
@@ -150,10 +159,10 @@ func _build_ui() -> void:
 	action_label.text = "Dirija o caminhão e use ESCAVAR perto da máquina."
 	action_label.position = Vector2(18, 116)
 	layer.add_child(action_label)
-	_make_hold_button(layer, "▲ ACELERAR", Vector2(-190, -145), Vector2(170, 66), "gas")
-	_make_hold_button(layer, "▼ RÉ", Vector2(-190, -70), Vector2(170, 60), "reverse")
-	_make_hold_button(layer, "◀", Vector2(-370, -100), Vector2(76, 76), "left")
-	_make_hold_button(layer, "▶", Vector2(-105, -100), Vector2(76, 76), "right")
+	_make_hold_button(layer, "▲ ACELERAR", Vector2(-190, -90), Vector2(170, 66), "gas")
+	_make_hold_button(layer, "▼ RÉ", Vector2(-190, -18), Vector2(170, 60), "reverse")
+	_make_hold_button(layer, "◀", Vector2(-370, -18), Vector2(76, 76), "left")
+	_make_hold_button(layer, "▶", Vector2(-105, -18), Vector2(76, 76), "right")
 	var dig := Button.new()
 	dig.text = "ESCAVAR"
 	dig.size = Vector2(160, 72)
