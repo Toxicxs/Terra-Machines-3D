@@ -13,6 +13,7 @@ var cargo_visual: MeshInstance3D
 var dump_bed: Node3D
 var dumped_soil: MeshInstance3D
 var deposited_soil := 0
+var unloading := false
 var cargo := 0
 var credits := 250
 var throttle := 0.0
@@ -85,6 +86,11 @@ func _build_world() -> void:
 		_box(self, Vector3(1.0, 3.0, WORLD_SIZE), Vector3(x, 1.1, 0), Color("#6d5038"))
 	_box(self, Vector3(8, 0.3, 6), Vector3(0, -0.02, -10), Color("#c49a61"))
 	_box(self, Vector3(7, 0.25, 5), Vector3(11, 0.05, 5), Color("#777b78"))
+	# Yellow perimeter makes the unloading target easy to recognize on a phone.
+	_box(self, Vector3(6.8, 0.06, 0.12), Vector3(11, 0.20, 2.58), Color("#e4bb48"))
+	_box(self, Vector3(6.8, 0.06, 0.12), Vector3(11, 0.20, 7.42), Color("#e4bb48"))
+	_box(self, Vector3(0.12, 0.06, 4.7), Vector3(7.62, 0.20, 5), Color("#e4bb48"))
+	_box(self, Vector3(0.12, 0.06, 4.7), Vector3(14.38, 0.20, 5), Color("#e4bb48"))
 	var pile_mesh := SphereMesh.new()
 	pile_mesh.radius = 0.85
 	pile_mesh.height = 0.65
@@ -299,13 +305,16 @@ func _dig() -> void:
 	action_label.text = "Terra coletada! Carga: %d%%" % cargo
 
 func _unload() -> void:
+	if unloading:
+		return
 	if cargo <= 0:
 		action_label.text = "O caminhão está vazio. Escave primeiro!"
 		return
-	if truck.global_position.distance_to(Vector3(11, 0, 5)) > 8.0:
-		action_label.text = "Leve o caminhão até a área de descarga."
+	if truck.global_position.distance_to(Vector3(11, 0, 5)) > 4.0:
+		action_label.text = "Posicione o caminhão dentro da área amarela para descarregar."
 		return
 	var delivered_load := cargo
+	unloading = true
 	cargo = 0
 	_update_hud()
 	action_label.text = "Basculando a caçamba do caminhão..."
@@ -314,6 +323,10 @@ func _unload() -> void:
 	tween.tween_callback(_finish_unload.bind(delivered_load))
 	tween.tween_interval(0.25)
 	tween.tween_property(dump_bed, "rotation:x", 0.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(_end_unload)
+
+func _end_unload() -> void:
+	unloading = false
 
 func _finish_unload(delivered_load: int) -> void:
 	deposited_soil = mini(deposited_soil + delivered_load, 100)
