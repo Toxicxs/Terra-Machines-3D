@@ -7,6 +7,7 @@ var terrain
 var excavator_arm: Node3D
 var excavator_stick: Node3D
 var bucket: Node3D
+var dig_particles: GPUParticles3D
 var camera: Camera3D
 var truck_wheels: Array[MeshInstance3D] = []
 var cargo_visual: MeshInstance3D
@@ -25,6 +26,7 @@ var dig_cooldown := 0.0
 func _ready() -> void:
 	_build_world()
 	_build_excavator()
+	_build_dig_particles()
 	_build_truck()
 	_build_camera()
 	_build_ui()
@@ -154,6 +156,34 @@ func _build_excavator() -> void:
 	excavator_stick.add_child(bucket)
 	_box(bucket, Vector3(0.8, 0.28, 0.7), Vector3(0.22, -0.3, 0), Color("#4a5052"))
 	_box(bucket, Vector3(0.12, 0.42, 0.68), Vector3(0.52, -0.48, 0), Color("#62696b"))
+
+func _build_dig_particles() -> void:
+	dig_particles = GPUParticles3D.new()
+	dig_particles.name = "DiggingSoilBurst"
+	dig_particles.amount = 28
+	dig_particles.lifetime = 0.75
+	dig_particles.one_shot = true
+	dig_particles.explosiveness = 0.92
+	var process_material := ParticleProcessMaterial.new()
+	process_material.direction = Vector3(0, 1, 0)
+	process_material.spread = 48.0
+	process_material.initial_velocity_min = 1.1
+	process_material.initial_velocity_max = 3.4
+	process_material.gravity = Vector3(0, -5.5, 0)
+	process_material.scale_min = 0.07
+	process_material.scale_max = 0.16
+	process_material.color = Color("#9a7048")
+	dig_particles.process_material = process_material
+	var particle_mesh := SphereMesh.new()
+	particle_mesh.radius = 0.12
+	particle_mesh.height = 0.18
+	var particle_material := StandardMaterial3D.new()
+	particle_material.albedo_color = Color("#9a7048")
+	particle_material.roughness = 1.0
+	particle_mesh.material = particle_material
+	dig_particles.draw_pass_1 = particle_mesh
+	dig_particles.emitting = false
+	add_child(dig_particles)
 
 func _build_truck() -> void:
 	truck = Node3D.new()
@@ -292,11 +322,15 @@ func _dig() -> void:
 	if dig_cooldown > 0.0:
 		return
 	dig_cooldown = 0.65
-	var soil_collected: float = terrain.dig(bucket.global_position + Vector3(0, -0.25, 0), 2.35, 0.28)
+	var dig_position := bucket.global_position + Vector3(0, -0.25, 0)
+	var soil_collected: float = terrain.dig(dig_position, 2.35, 0.28)
 	if soil_collected <= 0.001:
 		action_label.text = "Este ponto já foi escavado. Tente outra área."
 		return
 	cargo = mini(cargo + clampi(roundi(soil_collected * 6.0), 2, 10), 100)
+	dig_particles.global_position = dig_position
+	dig_particles.emitting = false
+	dig_particles.restart()
 	var tween := create_tween()
 	tween.tween_property(excavator_stick, "rotation:z", excavator_stick.rotation.z - 0.12, 0.18)
 	tween.tween_property(bucket, "rotation:z", bucket.rotation.z - 0.45, 0.18)
