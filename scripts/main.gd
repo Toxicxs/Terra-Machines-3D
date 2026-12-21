@@ -5,6 +5,7 @@ const WORLD_SIZE := 42.0
 var truck: Node3D
 var terrain
 var excavator_arm: Node3D
+var excavator_stick: Node3D
 var bucket: Node3D
 var camera: Camera3D
 var cargo := 0
@@ -105,6 +106,7 @@ func _add_sun() -> void:
 
 func _build_excavator() -> void:
 	var machine := Node3D.new()
+	machine.name = "Excavator"
 	machine.position = Vector3(-5, 0, -3)
 	add_child(machine)
 	_box(machine, Vector3(2.5, 0.65, 1.6), Vector3(0, 0.75, 0), Color("#e6a91d"))
@@ -112,15 +114,23 @@ func _build_excavator() -> void:
 	_box(machine, Vector3(0.8, 0.9, 0.85), Vector3(-0.25, 1.65, 0), Color("#263c4a"))
 	for z in [-0.95, 0.95]:
 		_box(machine, Vector3(2.8, 0.38, 0.38), Vector3(0, 0.35, z * 0.65), Color("#303437"))
+	# Each section has its own pivot, so the boom, stick and bucket move independently.
 	excavator_arm = Node3D.new()
+	excavator_arm.name = "BoomPivot"
 	excavator_arm.position = Vector3(0.8, 1.45, 0)
 	machine.add_child(excavator_arm)
 	_box(excavator_arm, Vector3(0.42, 2.0, 0.42), Vector3(0.35, 0.85, 0), Color("#e9ad20")).rotation.z = -0.45
-	_box(excavator_arm, Vector3(0.34, 1.5, 0.34), Vector3(1.0, 1.7, 0), Color("#d99616")).rotation.z = 0.65
+	excavator_stick = Node3D.new()
+	excavator_stick.name = "StickPivot"
+	excavator_stick.position = Vector3(0.65, 1.55, 0)
+	excavator_arm.add_child(excavator_stick)
+	_box(excavator_stick, Vector3(0.34, 1.5, 0.34), Vector3(0.12, 0.65, 0), Color("#d99616")).rotation.z = 0.35
 	bucket = Node3D.new()
-	bucket.position = Vector3(1.55, 1.1, 0)
-	excavator_arm.add_child(bucket)
+	bucket.name = "BucketPivot"
+	bucket.position = Vector3(0.28, 1.25, 0)
+	excavator_stick.add_child(bucket)
 	_box(bucket, Vector3(0.8, 0.28, 0.7), Vector3(0.22, -0.3, 0), Color("#4a5052"))
+	_box(bucket, Vector3(0.12, 0.42, 0.68), Vector3(0.52, -0.48, 0), Color("#62696b"))
 
 func _build_truck() -> void:
 	truck = Node3D.new()
@@ -166,6 +176,12 @@ func _build_ui() -> void:
 	_make_hold_button(layer, "▼ RÉ", Vector2(-190, -18), Vector2(170, 60), "reverse")
 	_make_hold_button(layer, "◀", Vector2(-370, -18), Vector2(76, 76), "left")
 	_make_hold_button(layer, "▶", Vector2(-105, -18), Vector2(76, 76), "right")
+	_make_joint_button(layer, "LANÇA +", Vector2(-420, -245), excavator_arm, 1.0)
+	_make_joint_button(layer, "LANÇA -", Vector2(-315, -245), excavator_arm, -1.0)
+	_make_joint_button(layer, "BRAÇO +", Vector2(-420, -198), excavator_stick, 1.0)
+	_make_joint_button(layer, "BRAÇO -", Vector2(-315, -198), excavator_stick, -1.0)
+	_make_joint_button(layer, "CAÇAMBA +", Vector2(-420, -151), bucket, 1.0)
+	_make_joint_button(layer, "CAÇAMBA -", Vector2(-315, -151), bucket, -1.0)
 	var dig := Button.new()
 	dig.text = "ESCAVAR"
 	dig.size = Vector2(160, 72)
@@ -187,6 +203,27 @@ func _build_ui() -> void:
 	sell.position = Vector2(-185, -165)
 	sell.pressed.connect(_sell)
 	layer.add_child(sell)
+
+func _make_joint_button(layer: CanvasLayer, caption: String, offset: Vector2, joint: Node3D, direction: float) -> void:
+	var b := Button.new()
+	b.text = caption
+	b.size = Vector2(98, 42)
+	b.anchor_left = 1
+	b.anchor_right = 1
+	b.anchor_top = 1
+	b.anchor_bottom = 1
+	b.position = offset
+	b.add_theme_font_size_override("font_size", 13)
+	b.pressed.connect(func(): _move_joint(joint, direction))
+	layer.add_child(b)
+
+func _move_joint(joint: Node3D, direction: float) -> void:
+	if joint == excavator_arm:
+		joint.rotation.z = clampf(joint.rotation.z + direction * 0.12, -1.05, 0.25)
+	elif joint == excavator_stick:
+		joint.rotation.z = clampf(joint.rotation.z + direction * 0.12, -0.75, 0.95)
+	elif joint == bucket:
+		joint.rotation.z = clampf(joint.rotation.z + direction * 0.16, -1.2, 1.2)
 
 func _make_hold_button(layer: CanvasLayer, caption: String, offset: Vector2, button_size: Vector2, action: String) -> void:
 	var b := Button.new()
@@ -213,14 +250,15 @@ func _dig() -> void:
 	if dig_cooldown > 0.0:
 		return
 	dig_cooldown = 0.65
-	var soil_collected: float = terrain.dig(Vector3(-2.0, 0.0, -3.0), 2.35, 0.28)
+	var soil_collected: float = terrain.dig(bucket.global_position + Vector3(0, -0.25, 0), 2.35, 0.28)
 	if soil_collected <= 0.001:
 		action_label.text = "Este ponto já foi escavado. Tente outra área."
 		return
 	cargo = mini(cargo + clampi(roundi(soil_collected * 6.0), 2, 10), 100)
-	bucket.rotation.z = -0.6
 	var tween := create_tween()
-	tween.tween_property(bucket, "rotation:z", 0.0, 0.35)
+	tween.tween_property(excavator_stick, "rotation:z", excavator_stick.rotation.z - 0.12, 0.18)
+	tween.tween_property(bucket, "rotation:z", bucket.rotation.z - 0.45, 0.18)
+	tween.tween_property(bucket, "rotation:z", bucket.rotation.z + 0.45, 0.25)
 	_update_hud()
 	action_label.text = "Terra coletada! Carga: %d%%" % cargo
 
