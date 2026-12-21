@@ -8,6 +8,8 @@ var excavator_arm: Node3D
 var excavator_stick: Node3D
 var bucket: Node3D
 var camera: Camera3D
+var truck_wheels: Array[MeshInstance3D] = []
+var cargo_visual: MeshInstance3D
 var cargo := 0
 var credits := 250
 var throttle := 0.0
@@ -28,6 +30,8 @@ func _process(delta: float) -> void:
 	if truck:
 		truck.translate(Vector3(0, 0, -throttle * 7.0 * delta))
 		truck.rotate_y(-steering * delta * 1.25)
+		for wheel in truck_wheels:
+			wheel.rotate_x(-throttle * delta * 3.2)
 		truck.position.x = clampf(truck.position.x, -WORLD_SIZE * 0.42, WORLD_SIZE * 0.42)
 		truck.position.z = clampf(truck.position.z, -WORLD_SIZE * 0.42, WORLD_SIZE * 0.42)
 	if camera and truck:
@@ -140,10 +144,22 @@ func _build_truck() -> void:
 	_box(truck, Vector3(1.65, 1.25, 1.0), Vector3(0, 1.65, -0.85), Color("#e6a52d"))
 	_box(truck, Vector3(1.35, 0.9, 0.1), Vector3(0, 1.8, -1.38), Color("#8fc4d5"))
 	_box(truck, Vector3(1.9, 0.2, 1.7), Vector3(0, 1.45, 0.65), Color("#a7a7a0"))
+	# A visible soil mound makes collected material readable on the truck bed.
+	var soil_mesh := SphereMesh.new()
+	soil_mesh.radius = 0.72
+	soil_mesh.height = 0.55
+	cargo_visual = MeshInstance3D.new()
+	cargo_visual.name = "VisibleCargo"
+	cargo_visual.mesh = soil_mesh
+	cargo_visual.position = Vector3(0, 1.82, 0.65)
+	cargo_visual.material_override = _mat(Color("#80552f"))
+	cargo_visual.visible = false
+	truck.add_child(cargo_visual)
 	for x in [-1.05, 1.05]:
 		for z in [-0.95, 0.95]:
 			var wheel := _cylinder(truck, 0.48, 0.28, Vector3(x, 0.48, z), Color("#25282a"))
 			wheel.rotation.z = PI / 2
+			truck_wheels.append(wheel)
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
@@ -277,3 +293,7 @@ func _sell() -> void:
 func _update_hud() -> void:
 	if hud_label:
 		hud_label.text = "Carga: %d%%   |   Créditos: $%d" % [cargo, credits]
+	if cargo_visual:
+		cargo_visual.visible = cargo > 0
+		var load_scale := 0.45 + float(cargo) / 100.0 * 0.9
+		cargo_visual.scale = Vector3(load_scale, load_scale, load_scale)
