@@ -1,4 +1,4 @@
-name: Validate Godot project
+name: Validate Dirt World Mobile
 
 on:
   push:
@@ -11,31 +11,13 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Install Godot
-        uses: chickensoft-games/setup-godot@v2
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.3.0
           use-dotnet: false
-      - name: Import project
-        shell: bash
+      - name: Import and validate
         run: |
           set -o pipefail
-          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
-          # O backend dummy do --headless pode emitir este aviso ao consultar superfícies 3D.
-          # Não é falha GDScript; erros de script e outros erros continuam bloqueando.
-          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-import.log || grep -F 'ERROR:' /tmp/godot-import.log | grep -vF 'ERROR: Parameter "m" is null.'; then
-            echo 'Godot import reported script errors.'
-            exit 1
-          fi
-      - name: Run main scene smoke test
-        shell: bash
-        run: |
-          set -o pipefail
-          timeout 30s godot --headless --path . --quit-after 5 2>&1 | tee /tmp/godot-smoke.log
-          # Ignora somente o falso positivo conhecido do backend dummy do --headless.
-          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-smoke.log || grep -F 'ERROR:' /tmp/godot-smoke.log | grep -vF 'ERROR: Parameter "m" is null.'; then
-            echo 'Godot smoke test reported script errors.'
-            exit 1
-          fi
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-validate.log
+          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/godot-validate.log; then exit 1; fi

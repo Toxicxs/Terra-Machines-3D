@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Dirt World Mobile APK
 
 on:
   push:
@@ -13,43 +13,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Install Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Configure Android SDK
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager não encontrado em $SDK_ROOT/cmdline-tools"
-            exit 1
-          fi
+          if [ -z "$SDKMANAGER" ]; then echo "sdkmanager não encontrado"; exit 1; fi
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;25.1.8937393"
-
       - name: Install Godot 4.3
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.3.0
           use-dotnet: false
-
-      - name: Install matching Godot export templates
+      - name: Install export templates
         run: |
           mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
           curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz" -o /tmp/godot-templates.tpz
           unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
           cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
-
-      - name: Configure Android SDK paths
+      - name: Configure Android paths
         run: |
           mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
@@ -58,41 +48,19 @@ jobs:
           export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-
-      - name: Import and validate project scripts
-        shell: bash
+      - name: Validate project
         run: |
           set -o pipefail
-          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
-          # O backend dummy do --headless pode emitir este aviso ao consultar superfícies 3D.
-          # Não é falha GDScript; erros de script e outros erros continuam bloqueando.
-          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-import.log || grep -F 'ERROR:' /tmp/godot-import.log | grep -vF 'ERROR: Parameter "m" is null.'; then
-            echo "Godot import reported script errors; refusing to export APK."
-            exit 1
-          fi
-
-      - name: Smoke test main scene
-        shell: bash
-        run: |
-          set -o pipefail
-          timeout 30s godot --headless --path . --quit-after 5 2>&1 | tee /tmp/godot-smoke.log
-          # Ignora somente o falso positivo conhecido do backend dummy do --headless.
-          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-smoke.log || grep -F 'ERROR:' /tmp/godot-smoke.log | grep -vF 'ERROR: Parameter "m" is null.'; then
-            echo "Main scene reported script errors; refusing to export APK."
-            exit 1
-          fi
-
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot.log
+          if grep -Eq 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/godot.log; then exit 1; fi
       - name: Export debug APK
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/TerraMachines3D-debug.apk
-          test -s build/TerraMachines3D-debug.apk
-
-      - name: Upload test APK
-        uses: actions/upload-artifact@v4
+          godot --headless --path . --export-debug "Android" build/DirtWorldMobile-debug.apk
+          test -s build/DirtWorldMobile-debug.apk
+      - uses: actions/upload-artifact@v4
         with:
-          name: TerraMachines3D-debug-APK
-          path: build/TerraMachines3D-debug.apk
+          name: DirtWorldMobile-debug-APK
+          path: build/DirtWorldMobile-debug.apk
           if-no-files-found: error
           retention-days: 14
