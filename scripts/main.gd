@@ -1,7 +1,9 @@
 extends Node3D
 
+const DeformableTerrain = preload("res://scripts/systems/deformable_terrain.gd")
 const WORLD_SIZE := 42.0
 var truck: Node3D
+var terrain
 var excavator_arm: Node3D
 var bucket: Node3D
 var camera: Camera3D
@@ -63,8 +65,9 @@ func _cylinder(parent: Node3D, radius: float, height: float, pos: Vector3, color
 	return node
 
 func _build_world() -> void:
-	var ground := _box(self, Vector3(WORLD_SIZE, 0.5, WORLD_SIZE), Vector3(0, -0.35, 0), Color("#9b7047"))
-	ground.name = "MiningGround"
+	terrain = DeformableTerrain.new()
+	terrain.name = "MiningTerrain"
+	add_child(terrain)
 	for i in range(18):
 		var x := randf_range(-17, 17)
 		var z := randf_range(-16, 14)
@@ -210,7 +213,11 @@ func _dig() -> void:
 	if dig_cooldown > 0.0:
 		return
 	dig_cooldown = 0.65
-	cargo = mini(cargo + 10, 100)
+	var soil_collected: float = terrain.dig(Vector3(-2.0, 0.0, -3.0), 2.35, 0.28)
+	if soil_collected <= 0.001:
+		action_label.text = "Este ponto já foi escavado. Tente outra área."
+		return
+	cargo = mini(cargo + clampi(roundi(soil_collected * 6.0), 2, 10), 100)
 	bucket.rotation.z = -0.6
 	var tween := create_tween()
 	tween.tween_property(bucket, "rotation:z", 0.0, 0.35)
