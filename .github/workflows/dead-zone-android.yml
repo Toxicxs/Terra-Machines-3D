@@ -1,0 +1,34 @@
+name: Build DEAD ZONE Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dead-zone-android
+    paths:
+      - "DEAD_ZONE/**"
+      - ".github/workflows/dead-zone-android.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare output
+        run: mkdir -p DEAD_ZONE/build
+
+      - name: Export Android APK
+        working-directory: DEAD_ZONE
+        run: godot --headless --verbose --path . --export-debug "Android" build/dead-zone.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEAD-ZONE-Android-APK
+          path: DEAD_ZONE/build/dead-zone.apk
+          if-no-files-found: error
+          retention-days: 14
