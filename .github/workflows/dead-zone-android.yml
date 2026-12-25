@@ -40,12 +40,12 @@ jobs:
           verbose: true
 
       - name: Confirm APK exists
-        run: test -s DEAD_ZONE/build/dead-zone.apk
+        run: test -s DEAD_ZONE/build/Android/dead-zone.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: DEAD-ZONE-Android-APK
-          path: DEAD_ZONE/build/dead-zone.apk
+          path: DEAD_ZONE/build/Android/dead-zone.apk
           if-no-files-found: error
           retention-days: 14
