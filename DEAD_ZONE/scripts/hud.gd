@@ -3,16 +3,18 @@ extends CanvasLayer
 var health_label: Label
 var ammo_label: Label
 var message_label: Label
-var move_origin := Vector2.ZERO
 var move_touch_id := -1
 var move_vector := Vector2.ZERO
-var fire_button: Button
-var reload_button: Button
+var joystick_base: Panel
+var joystick_knob: Panel
+var joystick_center := Vector2.ZERO
+var joystick_radius := 58.0
 
 func _ready():
     add_to_group("hud")
     var root = Control.new()
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(root)
 
     health_label = Label.new()
@@ -43,14 +45,16 @@ func _ready():
     cross.add_theme_font_size_override("font_size", 28)
     root.add_child(cross)
 
-    fire_button = _make_button(root, "ATIRAR", Vector2(-155, -130), Vector2(130, 70))
+    _create_joystick(root)
+
+    var fire_button = _make_button(root, "ATIRAR", Vector2(-155, -130), Vector2(130, 70))
     fire_button.anchor_left = 1
     fire_button.anchor_top = 1
     fire_button.anchor_right = 1
     fire_button.anchor_bottom = 1
     fire_button.pressed.connect(_fire_pressed)
 
-    reload_button = _make_button(root, "RECARREGAR", Vector2(-155, -48), Vector2(130, 48))
+    var reload_button = _make_button(root, "RECARREGAR", Vector2(-155, -48), Vector2(130, 48))
     reload_button.anchor_left = 1
     reload_button.anchor_top = 1
     reload_button.anchor_right = 1
@@ -59,6 +63,59 @@ func _ready():
 
     update_health(100)
     update_ammo(12)
+
+func _create_joystick(root: Control):
+    var screen_size = get_viewport().get_visible_rect().size
+    joystick_base = Panel.new()
+    joystick_base.position = Vector2(34, screen_size.y - 190)
+    joystick_base.size = Vector2(150, 150)
+    joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var base_style = StyleBoxFlat.new()
+    base_style.bg_color = Color(0.08, 0.10, 0.12, 0.42)
+    base_style.border_color = Color(0.75, 0.82, 0.86, 0.62)
+    base_style.set_border_width_all(3)
+    base_style.set_corner_radius_all(75)
+    joystick_base.add_theme_stylebox_override("panel", base_style)
+    root.add_child(joystick_base)
+
+    joystick_center = joystick_base.position + joystick_base.size * 0.5
+    joystick_knob = Panel.new()
+    joystick_knob.size = Vector2(62, 62)
+    joystick_knob.position = joystick_center - joystick_base.position - joystick_knob.size * 0.5
+    joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var knob_style = StyleBoxFlat.new()
+    knob_style.bg_color = Color(0.72, 0.78, 0.82, 0.78)
+    knob_style.set_corner_radius_all(31)
+    joystick_knob.add_theme_stylebox_override("panel", knob_style)
+    root.add_child(joystick_knob)
+
+func _input(event):
+    if event is InputEventScreenTouch:
+        if event.pressed and move_touch_id == -1:
+            var screen_size = get_viewport().get_visible_rect().size
+            if event.position.x < screen_size.x * 0.42 and event.position.y > screen_size.y * 0.52:
+                move_touch_id = event.index
+                _update_joystick(event.position)
+        elif not event.pressed and event.index == move_touch_id:
+            _reset_joystick()
+    elif event is InputEventScreenDrag and event.index == move_touch_id:
+        _update_joystick(event.position)
+
+func _update_joystick(touch_position: Vector2):
+    var offset = touch_position - joystick_center
+    move_vector = (offset / joystick_radius).limit_length()
+    if move_vector.length() < 0.13:
+        move_vector = Vector2.ZERO
+    joystick_knob.position = joystick_center - joystick_base.position - joystick_knob.size * 0.5 + move_vector * 44.0
+
+func _reset_joystick():
+    move_touch_id = -1
+    move_vector = Vector2.ZERO
+    if is_instance_valid(joystick_knob):
+        joystick_knob.position = joystick_center - joystick_base.position - joystick_knob.size * 0.5
+
+func get_move_vector() -> Vector2:
+    return move_vector
 
 func _make_button(parent: Control, label: String, pos: Vector2, size: Vector2) -> Button:
     var b = Button.new()
@@ -81,4 +138,5 @@ func update_ammo(value: int):
         ammo_label.text = "MUNIÇÃO: %d" % value
 
 func show_message(value: String):
-    message_label.text = value
+    if is_instance_valid(message_label):
+        message_label.text = value
