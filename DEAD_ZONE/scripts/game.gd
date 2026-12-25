@@ -71,6 +71,13 @@ func _build_hospital():
         _make_box("Maca abandonada", Vector3(4.0, 0.65, z), Vector3(1.3, 0.22, 2.5), stained_mat, false)
         _make_box("Colchão da maca", Vector3(4.0, 0.82, z), Vector3(1.18, 0.16, 2.3), floor_mat, false)
 
+    # Áreas temáticas: cirurgia, laboratório e enfermaria.
+    _make_box("Mesa cirúrgica", Vector3(-4.65, 0.72, -20.0), Vector3(1.15, 0.18, 2.0), light_mat, false)
+    _make_box("Bancada laboratório", Vector3(4.65, 0.9, -13.0), Vector3(1.15, 0.18, 2.2), dark_mat, false)
+    _make_box("Armário laboratório", Vector3(5.25, 1.25, -14.0), Vector3(0.55, 2.2, 0.65), stained_mat, false)
+    _make_box("Cama enfermaria", Vector3(-4.65, 0.72, -5.0), Vector3(1.15, 0.18, 2.0), light_mat, false)
+    _make_box("Cama enfermaria 2", Vector3(4.65, 0.72, 6.0), Vector3(1.15, 0.18, 2.0), light_mat, false)
+
     for z in [14.0, 4.0, -6.0, -16.0, -26.0, -36.0]:
         _make_box("Luminária fluorescente", Vector3(0, 4.02, z), Vector3(2.1, 0.08, 0.55), light_mat, false)
         var lamp = OmniLight3D.new()

@@ -172,6 +172,7 @@ func switch_weapon():
     weapon_root.visible = current_weapon == "pistol"
     shotgun_root.visible = current_weapon == "shotgun"
     get_tree().call_group("hud", "show_message", "ESPINGARDA EQUIPADA" if current_weapon == "shotgun" else "PISTOLA EQUIPADA")
+    get_tree().call_group("hud", "update_ammo", shotgun_ammo if current_weapon == "shotgun" else ammo)
     _sync_equipment_hud()
 
 func _material(color: Color, roughness_value: float, metallic_value: float) -> StandardMaterial3D:
@@ -271,7 +272,7 @@ func shoot():
             var hit = weapon_ray.get_collider()
             if hit and hit.has_method("take_damage"):
                 hit.take_damage(34)
-    get_tree().call_group("hud", "update_ammo", ammo)
+    get_tree().call_group("hud", "update_ammo", shotgun_ammo if current_weapon == "shotgun" else ammo)
     _sync_equipment_hud()
 
 func take_damage(amount: int):
@@ -297,6 +298,7 @@ func reload_weapon():
         shotgun_reserve -= shells_loaded
         if reload_audio:
             reload_audio.play()
+        get_tree().call_group("hud", "update_ammo", shotgun_ammo)
         _sync_equipment_hud()
         return
     if dead or ammo >= 12 or reserve_ammo <= 0:
