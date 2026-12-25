@@ -90,6 +90,11 @@ func _create_joystick(root: Control):
     root.add_child(joystick_knob)
 
 func _input(event):
+    if event is InputEventScreenTouch and event.pressed:
+        var player = get_tree().get_first_node_in_group("player")
+        if is_instance_valid(player) and player.has_method("is_dead") and player.is_dead():
+            get_tree().reload_current_scene()
+            return
     if event is InputEventScreenTouch:
         if event.pressed and move_touch_id == -1:
             var screen_size = get_viewport().get_visible_rect().size

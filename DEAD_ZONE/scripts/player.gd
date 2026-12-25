@@ -4,13 +4,14 @@ extends CharacterBody3D
 @export var mouse_sensitivity := 0.002
 @export var touch_sensitivity := 0.004
 @export var gravity := 18.0
-@export var max_health := 100
+@export var max_health := 150
 @export var ammo := 12
 
 var health := 100
 var look_touch_id := -1
 var look_last := Vector2.ZERO
 var fire_cooldown := 0.0
+var dead := false
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
@@ -41,6 +42,8 @@ func _unhandled_input(event):
         head.rotation.x = clamp(head.rotation.x, deg_to_rad(-85), deg_to_rad(85))
 
 func _physics_process(delta):
+    if dead:
+        return
     fire_cooldown = maxf(0.0, fire_cooldown - delta)
     var input_dir = Vector2(
         Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
@@ -63,6 +66,8 @@ func _physics_process(delta):
         shoot()
 
 func shoot():
+    if dead:
+        return
     if fire_cooldown > 0 or ammo <= 0:
         return
     fire_cooldown = 0.28
@@ -74,10 +79,17 @@ func shoot():
     get_tree().call_group("hud", "update_ammo", ammo)
 
 func take_damage(amount: int):
+    if dead:
+        return
     health = max(0, health - amount)
     get_tree().call_group("hud", "update_health", health)
     if health <= 0:
-        get_tree().call_group("hud", "show_message", "VOCÊ MORREU — toque para reiniciar")
+        dead = true
+        velocity = Vector3.ZERO
+        get_tree().call_group("hud", "show_message", "VOCÊ MORREU — TOQUE NA TELA PARA RECOMEÇAR")
+
+func is_dead() -> bool:
+    return dead
 
 func reload_weapon():
     ammo = 12

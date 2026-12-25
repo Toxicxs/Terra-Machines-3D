@@ -1,10 +1,10 @@
 extends CharacterBody3D
 
 @export var health := 100
-@export var move_speed := 1.65
+@export var move_speed := 1.25
 @export var attack_distance := 1.65
-@export var damage := 12
-@export var attack_rate := 1.25
+@export var damage := 8
+@export var attack_rate := 1.5
 
 var player: Node3D
 var attack_timer := 0.0
