@@ -2,6 +2,7 @@ extends CanvasLayer
 
 var health_label: Label
 var ammo_label: Label
+var inventory_label: Label
 var message_label: Label
 var move_touch_id := -1
 var look_touch_id := -1
@@ -30,6 +31,12 @@ func _ready():
     ammo_label.position = Vector2(24, 54)
     ammo_label.add_theme_font_size_override("font_size", 23)
     root.add_child(ammo_label)
+
+    inventory_label = Label.new()
+    inventory_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    inventory_label.position = Vector2(24, 86)
+    inventory_label.add_theme_font_size_override("font_size", 19)
+    root.add_child(inventory_label)
 
     message_label = Label.new()
     message_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -67,8 +74,16 @@ func _ready():
     reload_button.anchor_bottom = 1
     reload_button.pressed.connect(func(): get_tree().call_group("player", "reload_weapon"))
 
-    update_health(100)
+    var medkit_button = _make_button(root, "USAR KIT", Vector2(-300, -48), Vector2(130, 48))
+    medkit_button.anchor_left = 1
+    medkit_button.anchor_top = 1
+    medkit_button.anchor_right = 1
+    medkit_button.anchor_bottom = 1
+    medkit_button.pressed.connect(func(): get_tree().call_group("player", "use_medkit"))
+
+    update_health(150)
     update_ammo(12)
+    update_inventory(36, 0)
 
 func _create_joystick(root: Control):
     var screen_size = get_viewport().get_visible_rect().size
@@ -159,6 +174,10 @@ func update_health(value: int):
 func update_ammo(value: int):
     if is_instance_valid(ammo_label):
         ammo_label.text = "MUNIÇÃO: %d" % value
+
+func update_inventory(reserve: int, kits: int):
+    if is_instance_valid(inventory_label):
+        inventory_label.text = "RESERVA: %d   KITS: %d" % [reserve, kits]
 
 func show_message(value: String):
     if is_instance_valid(message_label):

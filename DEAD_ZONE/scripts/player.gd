@@ -8,6 +8,8 @@ extends CharacterBody3D
 @export var ammo := 12
 
 var health := 100
+@export var reserve_ammo := 36
+@export var medkits := 0
 var look_touch_id := -1
 var look_last := Vector2.ZERO
 var fire_cooldown := 0.0
@@ -41,6 +43,7 @@ func _unhandled_input(event):
 func _sync_hud():
     get_tree().call_group("hud", "update_health", health)
     get_tree().call_group("hud", "update_ammo", ammo)
+    get_tree().call_group("hud", "update_inventory", reserve_ammo, medkits)
 
 func look_by_touch(delta: Vector2):
     if dead:
@@ -192,9 +195,32 @@ func is_dead() -> bool:
     return dead
 
 func reload_weapon():
-    if dead:
+    if dead or ammo >= 12 or reserve_ammo <= 0:
         return
-    ammo = 12
+    var needed := 12 - ammo
+    var loaded := mini(needed, reserve_ammo)
+    ammo += loaded
+    reserve_ammo -= loaded
     if reload_audio:
         reload_audio.play()
     get_tree().call_group("hud", "update_ammo", ammo)
+    get_tree().call_group("hud", "update_inventory", reserve_ammo, medkits)
+
+func collect_ammo(amount: int):
+    reserve_ammo += amount
+    get_tree().call_group("hud", "update_inventory", reserve_ammo, medkits)
+    get_tree().call_group("hud", "show_message", "MUNIÇÃO COLETADA: +%d" % amount)
+
+func collect_medkit():
+    medkits += 1
+    get_tree().call_group("hud", "update_inventory", reserve_ammo, medkits)
+    get_tree().call_group("hud", "show_message", "KIT MÉDICO COLETADO")
+
+func use_medkit():
+    if dead or medkits <= 0 or health >= max_health:
+        return
+    medkits -= 1
+    health = mini(max_health, health + 45)
+    get_tree().call_group("hud", "update_health", health)
+    get_tree().call_group("hud", "update_inventory", reserve_ammo, medkits)
+    get_tree().call_group("hud", "show_message", "KIT MÉDICO UTILIZADO")

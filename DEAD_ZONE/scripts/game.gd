@@ -14,6 +14,7 @@ func _ready():
     add_to_group("game")
     _build_hospital()
     _spawn_zombies()
+    _spawn_pickups()
     call_deferred("_refresh_objective")
 
 func _process(delta):
@@ -131,6 +132,66 @@ func _make_box(label: String, pos: Vector3, dimensions: Vector3, mat: Material, 
         shape.size = dimensions
         collision.shape = shape
         body.add_child(collision)
+
+func _spawn_pickups():
+    _create_pickup(Vector3(-3.1, 0.0, -3.0), "ammo", 18)
+    _create_pickup(Vector3(3.0, 0.0, -10.0), "medkit", 1)
+    _create_pickup(Vector3(-3.0, 0.0, -16.5), "ammo", 18)
+    _create_pickup(Vector3(3.0, 0.0, -23.0), "medkit", 1)
+    _create_pickup(Vector3(-2.8, 0.0, -30.0), "ammo", 24)
+
+func _create_pickup(pos: Vector3, item_type: String, amount: int):
+    var pickup := Area3D.new()
+    pickup.name = "Coletavel_" + item_type
+    pickup.position = pos
+    pickup.collision_layer = 0
+    pickup.collision_mask = 1
+    pickup.monitoring = true
+    var shape_node := CollisionShape3D.new()
+    var sphere := SphereShape3D.new()
+    sphere.radius = 0.95
+    shape_node.shape = sphere
+    shape_node.position.y = 0.55
+    pickup.add_child(shape_node)
+
+    var item_mesh := MeshInstance3D.new()
+    var cylinder := CylinderMesh.new()
+    cylinder.top_radius = 0.32
+    cylinder.bottom_radius = 0.32
+    cylinder.height = 0.38
+    item_mesh.mesh = cylinder
+    item_mesh.position.y = 0.55
+    var item_mat := StandardMaterial3D.new()
+    if item_type == "ammo":
+        item_mat.albedo_color = Color(0.92, 0.62, 0.12)
+        item_mat.emission_enabled = true
+        item_mat.emission = Color(0.8, 0.35, 0.04)
+    else:
+        item_mat.albedo_color = Color(0.12, 0.72, 0.28)
+        item_mat.emission_enabled = true
+        item_mat.emission = Color(0.04, 0.45, 0.12)
+    item_mat.emission_energy_multiplier = 0.65
+    item_mat.metallic = 0.25
+    item_mesh.material_override = item_mat
+    pickup.add_child(item_mesh)
+
+    var label := Label3D.new()
+    label.text = ("MUNIÇÃO +%d" % amount) if item_type == "ammo" else "KIT MÉDICO"
+    label.position = Vector3(0, 1.12, 0)
+    label.font_size = 32
+    label.modulate = Color(1.0, 0.85, 0.48) if item_type == "ammo" else Color(0.55, 1.0, 0.65)
+    pickup.add_child(label)
+    add_child(pickup)
+    pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup, item_type, amount))
+
+func _on_pickup_body_entered(body: Node3D, pickup: Area3D, item_type: String, amount: int):
+    if not body.is_in_group("player"):
+        return
+    if item_type == "ammo" and body.has_method("collect_ammo"):
+        body.collect_ammo(amount)
+    elif item_type == "medkit" and body.has_method("collect_medkit"):
+        body.collect_medkit()
+    pickup.queue_free()
 
 func zombie_killed():
     killed += 1
