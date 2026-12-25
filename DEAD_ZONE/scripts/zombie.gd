@@ -39,6 +39,13 @@ func configure_variant(kind: String):
             damage = 19
             attack_rate = 2.0
             skin_color = Color(0.25, 0.16, 0.20)
+        "boss":
+            health = 680
+            move_speed = 0.76
+            attack_distance = 2.25
+            damage = 27
+            attack_rate = 1.7
+            skin_color = Color(0.20, 0.16, 0.18)
         _:
             health = 100
             move_speed = 1.25
@@ -87,6 +94,69 @@ func _build_zombie_rig():
     right_arm = _make_limb("Braço direito", Vector3(0.48, 1.55, 0), limb_mat, 0.16, 0.72)
     left_leg = _make_limb("Perna esquerda", Vector3(-0.22, 0.48, 0), limb_mat, 0.19, 0.72)
     right_leg = _make_limb("Perna direita", Vector3(0.22, 0.48, 0), limb_mat, 0.19, 0.72)
+
+    # Silhueta e rosto mais detalhados, construídos com malhas leves para Android.
+    var uniform_mat = _make_mat(Color(0.075, 0.105, 0.095) if zombie_type != "runner" else Color(0.16, 0.075, 0.06), 0.96)
+    var torn_mat = _make_mat(Color(0.19, 0.055, 0.045), 0.92)
+    var bone_mat = _make_mat(Color(0.48, 0.43, 0.34), 0.88)
+    var eye_mat = _make_mat(Color(0.82, 0.12, 0.045), 0.35, true)
+    _add_box("Uniforme rasgado", Vector3(0, 1.12, -0.015), Vector3(0.59, 0.69, 0.34), uniform_mat)
+    _add_sphere("Pescoço", Vector3(0, 1.69, 0), Vector3(0.17, 0.2, 0.16), limb_mat)
+    _add_sphere("Mandíbula", Vector3(0, 1.88, -0.12), Vector3(0.19, 0.12, 0.17), limb_mat)
+    _add_box("Boca ferida", Vector3(0, 1.91, -0.272), Vector3(0.19, 0.035, 0.018), torn_mat)
+    _add_sphere("Olho esquerdo", Vector3(-0.105, 2.035, -0.235), Vector3(0.045, 0.035, 0.025), eye_mat)
+    _add_sphere("Olho direito", Vector3(0.105, 2.035, -0.235), Vector3(0.045, 0.035, 0.025), eye_mat)
+    _add_box("Rasgo uniforme", Vector3(-0.19, 1.02, -0.19), Vector3(0.13, 0.24, 0.025), torn_mat, deg_to_rad(-18))
+    _add_sphere("Mão esquerda", Vector3(-0.49, 0.88, -0.04), Vector3(0.13, 0.15, 0.12), limb_mat)
+    _add_sphere("Mão direita", Vector3(0.49, 0.88, -0.04), Vector3(0.13, 0.15, 0.12), limb_mat)
+    _add_box("Bota esquerda", Vector3(-0.22, 0.12, -0.08), Vector3(0.23, 0.2, 0.36), uniform_mat)
+    _add_box("Bota direita", Vector3(0.22, 0.12, -0.08), Vector3(0.23, 0.2, 0.36), uniform_mat)
+    if zombie_type == "brute" or zombie_type == "boss":
+        var armor_mat = _make_mat(Color(0.12, 0.14, 0.15), 0.42, true)
+        _add_box("Peitoral improvisado", Vector3(0, 1.31, -0.19), Vector3(0.68, 0.34, 0.12), armor_mat)
+        _add_box("Ombreira esquerda", Vector3(-0.48, 1.64, 0), Vector3(0.29, 0.2, 0.28), armor_mat)
+        _add_box("Ombreira direita", Vector3(0.48, 1.64, 0), Vector3(0.29, 0.2, 0.28), armor_mat)
+    if zombie_type == "boss":
+        scale = Vector3(1.32, 1.32, 1.32)
+        var boss_glow = OmniLight3D.new()
+        boss_glow.light_color = Color(0.8, 0.08, 0.025)
+        boss_glow.light_energy = 0.65
+        boss_glow.omni_range = 2.8
+        boss_glow.position = Vector3(0, 2.0, 0)
+        add_child(boss_glow)
+
+func _make_mat(color: Color, roughness: float, glow := false) -> StandardMaterial3D:
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = color
+    mat.roughness = roughness
+    if glow:
+        mat.emission_enabled = true
+        mat.emission = color
+        mat.emission_energy_multiplier = 0.55
+    return mat
+
+func _add_box(label: String, pos: Vector3, size: Vector3, mat: Material, tilt := 0.0):
+    var node := MeshInstance3D.new()
+    node.name = label
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    mesh.material = mat
+    node.mesh = mesh
+    node.position = pos
+    node.rotation.z = tilt
+    add_child(node)
+
+func _add_sphere(label: String, pos: Vector3, dimensions: Vector3, mat: Material):
+    var node := MeshInstance3D.new()
+    node.name = label
+    var mesh := SphereMesh.new()
+    mesh.radius = 0.5
+    mesh.height = 1.0
+    mesh.material = mat
+    node.mesh = mesh
+    node.position = pos
+    node.scale = dimensions
+    add_child(node)
 
 func _make_limb(label: String, pos: Vector3, mat: Material, radius: float, height: float) -> Node3D:
     var pivot = Node3D.new()

@@ -3,18 +3,22 @@ extends Node3D
 const ZOMBIE_SCENE = preload("res://scenes/Zombie.tscn")
 
 var killed := 0
-var total_zombies := 7
+var total_zombies := 8
 var lights: Array[OmniLight3D] = []
 var flicker_timers: Array[float] = []
 var exit_unlocked := false
+var exit_key_found := false
+var checkpoint_saved := false
 var completed := false
 var flicker_clock := 0.0
+const CHECKPOINT_PATH := "user://dead_zone_checkpoint.cfg"
 
 func _ready():
     add_to_group("game")
     _build_hospital()
     _spawn_zombies()
     _spawn_pickups()
+    call_deferred("_restore_checkpoint")
     call_deferred("_refresh_objective")
 
 func _process(delta):
@@ -24,10 +28,14 @@ func _process(delta):
         if flicker_timers[i] <= 0.0:
             flicker_timers[i] = randf_range(0.08, 0.55)
             lights[i].light_energy = randf_range(0.18, 1.15) if randf() > 0.16 else 0.025
-    if exit_unlocked and not completed:
-        var player = get_tree().get_first_node_in_group("player")
+    var player = get_tree().get_first_node_in_group("player")
+    if is_instance_valid(player) and not checkpoint_saved and player.global_position.z < -18.0:
+        _save_checkpoint(player)
+    if exit_unlocked and exit_key_found and not completed:
         if is_instance_valid(player) and player.global_position.z < -35.0:
             completed = true
+            var save := ConfigFile.new()
+            save.save(CHECKPOINT_PATH)
             get_tree().call_group("hud", "show_message", "HOSPITAL CONCLUÍDO — VOCÊ CONSEGUIU ESCAPAR!")
 
 func _build_hospital():
@@ -101,7 +109,8 @@ func _spawn_zombies():
         [Vector3(2.0, 0, -22.0), "walker"],
         [Vector3(-2.0, 0, -27.0), "runner"],
         [Vector3(1.8, 0, -31.0), "brute"],
-        [Vector3(0.0, 0, -35.0), "brute"]
+        [Vector3(0.0, 0, -35.0), "brute"],
+        [Vector3(0.0, 0, -37.0), "boss"]
     ]
     for encounter in encounters:
         var zombie = ZOMBIE_SCENE.instantiate()
@@ -153,6 +162,7 @@ func _spawn_pickups():
     _create_pickup(Vector3(-3.0, 0.0, -8.0), "shells", 8)
     _create_pickup(Vector3(3.0, 0.0, -28.0), "shells", 10)
     _create_pickup(Vector3(0.0, 0.0, -18.5), "battery", 35)
+    _create_pickup(Vector3(-2.7, 0.0, -20.5), "key", 1)
 
 func _create_pickup(pos: Vector3, item_type: String, amount: int):
     var pickup := Area3D.new()
@@ -190,7 +200,7 @@ func _create_pickup(pos: Vector3, item_type: String, amount: int):
     pickup.add_child(item_mesh)
 
     var label := Label3D.new()
-    label.text = "MUNIÇÃO +%d" % amount if item_type == "ammo" else ("CARTUCHOS +%d" % amount if item_type == "shells" else ("BATERIA +%d%%" % amount if item_type == "battery" else "KIT MÉDICO"))
+    label.text = "CHAVE DA SAÍDA" if item_type == "key" else ("MUNIÇÃO +%d" % amount if item_type == "ammo" else ("CARTUCHOS +%d" % amount if item_type == "shells" else ("BATERIA +%d%%" % amount if item_type == "battery" else "KIT MÉDICO")))
     label.position = Vector3(0, 1.12, 0)
     label.font_size = 32
     label.modulate = Color(1.0, 0.85, 0.48) if item_type == "ammo" or item_type == "shells" else (Color(0.55, 0.8, 1.0) if item_type == "battery" else Color(0.55, 1.0, 0.65))
@@ -209,15 +219,49 @@ func _on_pickup_body_entered(body: Node3D, pickup: Area3D, item_type: String, am
         body.collect_battery(float(amount))
     elif item_type == "medkit" and body.has_method("collect_medkit"):
         body.collect_medkit()
+    elif item_type == "key":
+        key_collected()
     pickup.queue_free()
 
 func zombie_killed():
     killed += 1
     if killed >= total_zombies:
         exit_unlocked = true
-        get_tree().call_group("hud", "show_message", "TODOS ELIMINADOS — SIGA ATÉ A PORTA DE SAÍDA")
+        _refresh_objective()
     else:
         _refresh_objective()
 
+func key_collected():
+    exit_key_found = true
+    get_tree().call_group("hud", "show_message", "CHAVE ENCONTRADA — ELIMINE TODOS OS INFECTADOS")
+
 func _refresh_objective():
-    get_tree().call_group("hud", "show_message", "HOSPITAL: ELIMINE OS INFECTADOS (%d/%d)" % [killed, total_zombies])
+    if killed >= total_zombies and exit_key_found:
+        get_tree().call_group("hud", "show_message", "SAÍDA LIBERADA — SIGA ATÉ A PORTA")
+    elif killed >= total_zombies:
+        get_tree().call_group("hud", "show_message", "TODOS ELIMINADOS — ENCONTRE A CHAVE DA SAÍDA")
+    else:
+        get_tree().call_group("hud", "show_message", "HOSPITAL: ELIMINE OS INFECTADOS (%d/%d) E ENCONTRE A CHAVE" % [killed, total_zombies])
+
+func _save_checkpoint(player: Node):
+    checkpoint_saved = true
+    var save := ConfigFile.new()
+    save.set_value("checkpoint", "position", Vector3(0, 0, -18.0))
+    for key in ["health", "ammo", "reserve_ammo", "shotgun_ammo", "shotgun_reserve", "medkits", "flashlight_battery"]:
+        save.set_value("player", key, player.get(key))
+    save.save(CHECKPOINT_PATH)
+    get_tree().call_group("hud", "show_message", "CHECKPOINT ATIVADO")
+
+func _restore_checkpoint():
+    var save := ConfigFile.new()
+    if save.load(CHECKPOINT_PATH) != OK:
+        return
+    var player = get_tree().get_first_node_in_group("player")
+    if not is_instance_valid(player):
+        return
+    checkpoint_saved = true
+    player.global_position = save.get_value("checkpoint", "position", Vector3(0, 0, -18.0))
+    for key in ["health", "ammo", "reserve_ammo", "shotgun_ammo", "shotgun_reserve", "medkits", "flashlight_battery"]:
+        if save.has_section_key("player", key):
+            player.set(key, save.get_value("player", key))
+    player.call_deferred("_sync_hud")
