@@ -19,6 +19,7 @@ var dead := false
 
 func _ready():
     health = max_health
+    call_deferred("_sync_hud")
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     weapon_ray.target_position = Vector3(0, 0, -45)
     weapon_ray.enabled = true
@@ -28,6 +29,10 @@ func _unhandled_input(event):
         rotate_y(-event.relative.x * mouse_sensitivity)
         head.rotate_x(-event.relative.y * mouse_sensitivity)
         head.rotation.x = clamp(head.rotation.x, deg_to_rad(-85), deg_to_rad(85))
+
+func _sync_hud():
+    get_tree().call_group("hud", "update_health", health)
+    get_tree().call_group("hud", "update_ammo", ammo)
 
 func look_by_touch(delta: Vector2):
     if dead:
