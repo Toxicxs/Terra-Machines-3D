@@ -7,6 +7,8 @@ extends CharacterBody3D
 @export var attack_rate := 1.5
 
 var player: Node3D
+var zombie_type := "walker"
+var skin_color := Color(0.19, 0.25, 0.20)
 var attack_timer := 0.0
 var dead := false
 var animation_clock := 0.0
@@ -19,6 +21,31 @@ var body_mesh: MeshInstance3D
 var head_mesh: MeshInstance3D
 var groan_audio: AudioStreamPlayer3D
 var attack_audio: AudioStreamPlayer3D
+
+func configure_variant(kind: String):
+    zombie_type = kind
+    match zombie_type:
+        "runner":
+            health = 72
+            move_speed = 2.15
+            attack_distance = 1.55
+            damage = 7
+            attack_rate = 1.15
+            skin_color = Color(0.34, 0.22, 0.18)
+        "brute":
+            health = 230
+            move_speed = 0.82
+            attack_distance = 1.9
+            damage = 19
+            attack_rate = 2.0
+            skin_color = Color(0.25, 0.16, 0.20)
+        _:
+            health = 100
+            move_speed = 1.25
+            attack_distance = 1.65
+            damage = 8
+            attack_rate = 1.5
+            skin_color = Color(0.19, 0.25, 0.20)
 
 func _ready():
     add_to_group("zombies")
@@ -48,10 +75,14 @@ func _process(delta):
 
 func _build_zombie_rig():
     var limb_mat = StandardMaterial3D.new()
-    limb_mat.albedo_color = Color(0.19, 0.25, 0.20)
+    limb_mat.albedo_color = skin_color
     limb_mat.roughness = 0.98
     body_mesh = get_node_or_null("Body")
     head_mesh = get_node_or_null("Head")
+    if is_instance_valid(body_mesh):
+        body_mesh.material_override = limb_mat
+    if is_instance_valid(head_mesh):
+        head_mesh.material_override = limb_mat
     left_arm = _make_limb("Braço esquerdo", Vector3(-0.48, 1.55, 0), limb_mat, 0.16, 0.72)
     right_arm = _make_limb("Braço direito", Vector3(0.48, 1.55, 0), limb_mat, 0.16, 0.72)
     left_leg = _make_limb("Perna esquerda", Vector3(-0.22, 0.48, 0), limb_mat, 0.19, 0.72)
@@ -76,6 +107,7 @@ func _build_zombie_audio():
     groan_audio = AudioStreamPlayer3D.new()
     groan_audio.name = "GemidoZumbi"
     groan_audio.volume_db = -3.0
+    groan_audio.pitch_scale = 0.92 if zombie_type == "brute" else (1.16 if zombie_type == "runner" else 1.0)
     groan_audio.max_distance = 20.0
     groan_audio.unit_size = 5.0
     add_child(groan_audio)

@@ -3,7 +3,7 @@ extends Node3D
 const ZOMBIE_SCENE = preload("res://scenes/Zombie.tscn")
 
 var killed := 0
-var total_zombies := 5
+var total_zombies := 7
 var lights: Array[OmniLight3D] = []
 var flicker_timers: Array[float] = []
 var exit_unlocked := false
@@ -87,16 +87,19 @@ func _build_hospital():
     _make_box("Porta de saída", Vector3(0, 1.55, -39.6), Vector3(2.4, 3.1, 0.18), dark_mat, false)
 
 func _spawn_zombies():
-    var positions = [
-        Vector3(-2.0, 0, -5.0),
-        Vector3(2.2, 0, -11.0),
-        Vector3(-1.5, 0, -19.0),
-        Vector3(2.0, 0, -27.0),
-        Vector3(0.0, 0, -33.0)
+    var encounters = [
+        [Vector3(-2.0, 0, -5.0), "walker"],
+        [Vector3(2.2, 0, -11.0), "walker"],
+        [Vector3(-1.5, 0, -16.0), "runner"],
+        [Vector3(2.0, 0, -22.0), "walker"],
+        [Vector3(-2.0, 0, -27.0), "runner"],
+        [Vector3(1.8, 0, -31.0), "brute"],
+        [Vector3(0.0, 0, -35.0), "brute"]
     ]
-    for p in positions:
+    for encounter in encounters:
         var zombie = ZOMBIE_SCENE.instantiate()
-        zombie.position = p
+        zombie.position = encounter[0]
+        zombie.configure_variant(encounter[1])
         add_child(zombie)
 
 func _material(color: Color, roughness: float, emission := false) -> StandardMaterial3D:
@@ -139,6 +142,7 @@ func _spawn_pickups():
     _create_pickup(Vector3(-3.0, 0.0, -16.5), "ammo", 18)
     _create_pickup(Vector3(3.0, 0.0, -23.0), "medkit", 1)
     _create_pickup(Vector3(-2.8, 0.0, -30.0), "ammo", 24)
+    _create_pickup(Vector3(2.8, 0.0, -34.0), "ammo", 18)
 
 func _create_pickup(pos: Vector3, item_type: String, amount: int):
     var pickup := Area3D.new()
