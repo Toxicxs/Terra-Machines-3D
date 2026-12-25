@@ -15,8 +15,12 @@ func _ready():
     player = get_tree().get_first_node_in_group("player")
 
 func _physics_process(delta):
-    if dead or not is_instance_valid(player):
+    if dead:
         return
+    if not is_instance_valid(player):
+        player = get_tree().get_first_node_in_group("player")
+        if not is_instance_valid(player):
+            return
     attack_timer = maxf(0.0, attack_timer - delta)
     var to_player = player.global_position - global_position
     to_player.y = 0

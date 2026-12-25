@@ -14,7 +14,7 @@ func _ready():
     add_to_group("game")
     _build_hospital()
     _spawn_zombies()
-    _refresh_objective()
+    call_deferred("_refresh_objective")
 
 func _process(delta):
     flicker_clock += delta
