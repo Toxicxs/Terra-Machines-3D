@@ -3,6 +3,7 @@ extends CanvasLayer
 var health_label: Label
 var ammo_label: Label
 var inventory_label: Label
+var equipment_label: Label
 var message_label: Label
 var move_touch_id := -1
 var look_touch_id := -1
@@ -37,6 +38,12 @@ func _ready():
     inventory_label.position = Vector2(24, 86)
     inventory_label.add_theme_font_size_override("font_size", 19)
     root.add_child(inventory_label)
+
+    equipment_label = Label.new()
+    equipment_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    equipment_label.position = Vector2(24, 116)
+    equipment_label.add_theme_font_size_override("font_size", 18)
+    root.add_child(equipment_label)
 
     message_label = Label.new()
     message_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -80,6 +87,20 @@ func _ready():
     medkit_button.anchor_right = 1
     medkit_button.anchor_bottom = 1
     medkit_button.pressed.connect(func(): get_tree().call_group("player", "use_medkit"))
+
+    var weapon_button = _make_button(root, "ARMA", Vector2(-300, -130), Vector2(130, 58))
+    weapon_button.anchor_left = 1
+    weapon_button.anchor_top = 1
+    weapon_button.anchor_right = 1
+    weapon_button.anchor_bottom = 1
+    weapon_button.pressed.connect(func(): get_tree().call_group("player", "switch_weapon"))
+
+    var flashlight_button = _make_button(root, "LANTERNA", Vector2(-445, -48), Vector2(130, 48))
+    flashlight_button.anchor_left = 1
+    flashlight_button.anchor_top = 1
+    flashlight_button.anchor_right = 1
+    flashlight_button.anchor_bottom = 1
+    flashlight_button.pressed.connect(func(): get_tree().call_group("player", "toggle_flashlight"))
 
     update_health(150)
     update_ammo(12)
@@ -178,6 +199,11 @@ func update_ammo(value: int):
 func update_inventory(reserve: int, kits: int):
     if is_instance_valid(inventory_label):
         inventory_label.text = "RESERVA: %d   KITS: %d" % [reserve, kits]
+
+func update_equipment(weapon: String, shells: int, shell_reserve: int, battery: float, light_on: bool):
+    if is_instance_valid(equipment_label):
+        var weapon_name := "ESPINGARDA" if weapon == "shotgun" else "PISTOLA"
+        equipment_label.text = "%s | CARTUCHOS: %d/%d | LANTERNA: %d%% %s" % [weapon_name, shells, shell_reserve, int(battery), "LIGADA" if light_on else "DESLIGADA"]
 
 func show_message(value: String):
     if is_instance_valid(message_label):

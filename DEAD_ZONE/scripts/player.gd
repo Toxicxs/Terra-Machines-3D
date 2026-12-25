@@ -10,6 +10,14 @@ extends CharacterBody3D
 var health := 100
 @export var reserve_ammo := 36
 @export var medkits := 0
+@export var shotgun_ammo := 6
+@export var shotgun_reserve := 18
+var flashlight_battery := 100.0
+var flashlight_on := false
+var current_weapon := "pistol"
+var shotgun_root: Node3D
+var flashlight: SpotLight3D
+var shotgun_audio: AudioStreamPlayer
 var look_touch_id := -1
 var look_last := Vector2.ZERO
 var fire_cooldown := 0.0
@@ -32,7 +40,10 @@ func _ready():
     weapon_ray.target_position = Vector3(0, 0, -45)
     weapon_ray.enabled = true
     _build_weapon()
+    _build_shotgun()
+    _build_flashlight()
     _build_audio()
+    _sync_equipment_hud()
 
 func _unhandled_input(event):
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -44,6 +55,10 @@ func _sync_hud():
     get_tree().call_group("hud", "update_health", health)
     get_tree().call_group("hud", "update_ammo", ammo)
     get_tree().call_group("hud", "update_inventory", reserve_ammo, medkits)
+    _sync_equipment_hud()
+
+func _sync_equipment_hud():
+    get_tree().call_group("hud", "update_equipment", current_weapon, shotgun_ammo, shotgun_reserve, flashlight_battery, flashlight_on)
 
 func look_by_touch(delta: Vector2):
     if dead:
@@ -58,7 +73,14 @@ func _physics_process(delta):
     fire_cooldown = maxf(0.0, fire_cooldown - delta)
     muzzle_timer = maxf(0.0, muzzle_timer - delta)
     if is_instance_valid(muzzle_flash):
-        muzzle_flash.visible = muzzle_timer > 0.0
+        muzzle_flash.visible = muzzle_timer > 0.0 and current_weapon == "pistol"
+    if flashlight_on:
+        flashlight_battery = maxf(0.0, flashlight_battery - delta * 4.0)
+        if flashlight_battery <= 0.0:
+            flashlight_on = false
+            flashlight.visible = false
+            get_tree().call_group("hud", "show_message", "BATERIA DA LANTERNA ESGOTADA")
+            _sync_equipment_hud()
     var input_dir = Vector2(
         Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
         Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
@@ -102,6 +124,56 @@ func _build_weapon():
     muzzle_flash.visible = false
     weapon_root.add_child(muzzle_flash)
 
+func _build_shotgun():
+    shotgun_root = Node3D.new()
+    shotgun_root.name = "Espingarda_3D"
+    shotgun_root.position = Vector3(0.27, -0.25, -0.52)
+    shotgun_root.visible = false
+    camera.add_child(shotgun_root)
+    var steel = _material(Color(0.16, 0.18, 0.19), 0.3, 0.78)
+    var wood = _material(Color(0.22, 0.105, 0.045), 0.86, 0.0)
+    _add_box(shotgun_root, "Corpo espingarda", Vector3(0, 0.02, 0), Vector3(0.12, 0.13, 0.42), steel)
+    _add_box(shotgun_root, "Cano longo", Vector3(0, 0.075, -0.31), Vector3(0.075, 0.075, 0.55), steel)
+    _add_box(shotgun_root, "Coronha", Vector3(0, -0.055, 0.27), Vector3(0.105, 0.13, 0.34), wood, deg_to_rad(-8))
+    _add_box(shotgun_root, "Guarda madeira", Vector3(0, -0.045, -0.16), Vector3(0.09, 0.09, 0.23), wood)
+
+func _build_flashlight():
+    flashlight = SpotLight3D.new()
+    flashlight.name = "Lanterna"
+    flashlight.position = Vector3(0.0, -0.08, -0.22)
+    flashlight.rotation.x = deg_to_rad(-3)
+    flashlight.light_color = Color(0.82, 0.9, 1.0)
+    flashlight.light_energy = 2.8
+    flashlight.spot_range = 24.0
+    flashlight.spot_angle = 32.0
+    flashlight.shadow_enabled = true
+    flashlight.visible = false
+    camera.add_child(flashlight)
+
+func toggle_flashlight():
+    if dead:
+        return
+    if not flashlight_on and flashlight_battery <= 0.0:
+        get_tree().call_group("hud", "show_message", "SEM BATERIA — PROCURE UMA CÉLULA")
+        return
+    flashlight_on = not flashlight_on
+    flashlight.visible = flashlight_on
+    _sync_equipment_hud()
+
+func collect_battery(amount: float):
+    flashlight_battery = minf(100.0, flashlight_battery + amount)
+    get_tree().call_group("hud", "show_message", "BATERIA COLETADA: +%d%%" % int(amount))
+    _sync_equipment_hud()
+
+func switch_weapon():
+    if dead:
+        return
+    current_weapon = "shotgun" if current_weapon == "pistol" else "pistol"
+    weapon_root.visible = current_weapon == "pistol"
+    shotgun_root.visible = current_weapon == "shotgun"
+    get_tree().call_group("hud", "show_message", "ESPINGARDA EQUIPADA" if current_weapon == "shotgun" else "PISTOLA EQUIPADA")
+    _sync_equipment_hud()
+
 func _material(color: Color, roughness_value: float, metallic_value: float) -> StandardMaterial3D:
     var mat = StandardMaterial3D.new()
     mat.albedo_color = color
@@ -136,6 +208,11 @@ func _build_audio():
     dry_audio.volume_db = -10.0
     camera.add_child(dry_audio)
     dry_audio.stream = _make_sound(850.0, 0.07, 0.22, 0.0)
+    shotgun_audio = AudioStreamPlayer.new()
+    shotgun_audio.name = "SomEspingarda"
+    shotgun_audio.volume_db = -2.0
+    camera.add_child(shotgun_audio)
+    shotgun_audio.stream = _make_sound(68.0, 0.42, 1.0, 0.92)
 
 func _make_sound(frequency: float, duration: float, volume: float, noise_mix: float) -> AudioStreamWAV:
     var rate := 22050
@@ -157,29 +234,45 @@ func _make_sound(frequency: float, duration: float, volume: float, noise_mix: fl
     return stream
 
 func shoot():
-    if dead:
+    if dead or fire_cooldown > 0:
         return
-    if fire_cooldown > 0:
-        return
-    if ammo <= 0:
-        if not dry_audio.playing:
-            dry_audio.play()
-        return
-    fire_cooldown = 0.28
-    ammo -= 1
-    if fire_audio:
-        fire_audio.play()
-    muzzle_timer = 0.055
-    if is_instance_valid(weapon_root):
-        var recoil = weapon_root.position
-        weapon_root.position.z = recoil.z + 0.055
-        var tween = create_tween()
-        tween.tween_property(weapon_root, "position", recoil, 0.12)
-    if weapon_ray.is_colliding():
-        var hit = weapon_ray.get_collider()
-        if hit and hit.has_method("take_damage"):
-            hit.take_damage(34)
+    if current_weapon == "shotgun":
+        if shotgun_ammo <= 0:
+            if not dry_audio.playing:
+                dry_audio.play()
+            return
+        shotgun_ammo -= 1
+        fire_cooldown = 0.82
+        shotgun_audio.play()
+        if weapon_ray.is_colliding():
+            var shotgun_hit = weapon_ray.get_collider()
+            if shotgun_hit and shotgun_hit.has_method("take_damage"):
+                shotgun_hit.take_damage(92)
+        var shotgun_recoil = shotgun_root.position
+        shotgun_root.position.z = shotgun_recoil.z + 0.12
+        var shotgun_tween = create_tween()
+        shotgun_tween.tween_property(shotgun_root, "position", shotgun_recoil, 0.2)
+    else:
+        if ammo <= 0:
+            if not dry_audio.playing:
+                dry_audio.play()
+            return
+        fire_cooldown = 0.28
+        ammo -= 1
+        if fire_audio:
+            fire_audio.play()
+        muzzle_timer = 0.055
+        if is_instance_valid(weapon_root):
+            var recoil = weapon_root.position
+            weapon_root.position.z = recoil.z + 0.055
+            var tween = create_tween()
+            tween.tween_property(weapon_root, "position", recoil, 0.12)
+        if weapon_ray.is_colliding():
+            var hit = weapon_ray.get_collider()
+            if hit and hit.has_method("take_damage"):
+                hit.take_damage(34)
     get_tree().call_group("hud", "update_ammo", ammo)
+    _sync_equipment_hud()
 
 func take_damage(amount: int):
     if dead:
@@ -195,6 +288,17 @@ func is_dead() -> bool:
     return dead
 
 func reload_weapon():
+    if current_weapon == "shotgun":
+        if dead or shotgun_ammo >= 6 or shotgun_reserve <= 0:
+            return
+        var shells_needed := 6 - shotgun_ammo
+        var shells_loaded := mini(shells_needed, shotgun_reserve)
+        shotgun_ammo += shells_loaded
+        shotgun_reserve -= shells_loaded
+        if reload_audio:
+            reload_audio.play()
+        _sync_equipment_hud()
+        return
     if dead or ammo >= 12 or reserve_ammo <= 0:
         return
     var needed := 12 - ammo
@@ -205,15 +309,22 @@ func reload_weapon():
         reload_audio.play()
     get_tree().call_group("hud", "update_ammo", ammo)
     get_tree().call_group("hud", "update_inventory", reserve_ammo, medkits)
+    _sync_equipment_hud()
 
 func collect_ammo(amount: int):
     reserve_ammo += amount
     get_tree().call_group("hud", "update_inventory", reserve_ammo, medkits)
     get_tree().call_group("hud", "show_message", "MUNIÇÃO COLETADA: +%d" % amount)
 
+func collect_shotgun_ammo(amount: int):
+    shotgun_reserve += amount
+    get_tree().call_group("hud", "show_message", "CARTUCHOS COLETADOS: +%d" % amount)
+    _sync_equipment_hud()
+
 func collect_medkit():
     medkits += 1
     get_tree().call_group("hud", "update_inventory", reserve_ammo, medkits)
+    _sync_equipment_hud()
     get_tree().call_group("hud", "show_message", "KIT MÉDICO COLETADO")
 
 func use_medkit():

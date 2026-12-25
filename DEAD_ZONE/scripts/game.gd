@@ -143,6 +143,9 @@ func _spawn_pickups():
     _create_pickup(Vector3(3.0, 0.0, -23.0), "medkit", 1)
     _create_pickup(Vector3(-2.8, 0.0, -30.0), "ammo", 24)
     _create_pickup(Vector3(2.8, 0.0, -34.0), "ammo", 18)
+    _create_pickup(Vector3(-3.0, 0.0, -8.0), "shells", 8)
+    _create_pickup(Vector3(3.0, 0.0, -28.0), "shells", 10)
+    _create_pickup(Vector3(0.0, 0.0, -18.5), "battery", 35)
 
 func _create_pickup(pos: Vector3, item_type: String, amount: int):
     var pickup := Area3D.new()
@@ -166,7 +169,7 @@ func _create_pickup(pos: Vector3, item_type: String, amount: int):
     item_mesh.mesh = cylinder
     item_mesh.position.y = 0.55
     var item_mat := StandardMaterial3D.new()
-    if item_type == "ammo":
+    if item_type == "ammo" or item_type == "shells":
         item_mat.albedo_color = Color(0.92, 0.62, 0.12)
         item_mat.emission_enabled = true
         item_mat.emission = Color(0.8, 0.35, 0.04)
@@ -180,10 +183,10 @@ func _create_pickup(pos: Vector3, item_type: String, amount: int):
     pickup.add_child(item_mesh)
 
     var label := Label3D.new()
-    label.text = ("MUNIÇÃO +%d" % amount) if item_type == "ammo" else "KIT MÉDICO"
+    label.text = "MUNIÇÃO +%d" % amount if item_type == "ammo" else ("CARTUCHOS +%d" % amount if item_type == "shells" else ("BATERIA +%d%%" % amount if item_type == "battery" else "KIT MÉDICO"))
     label.position = Vector3(0, 1.12, 0)
     label.font_size = 32
-    label.modulate = Color(1.0, 0.85, 0.48) if item_type == "ammo" else Color(0.55, 1.0, 0.65)
+    label.modulate = Color(1.0, 0.85, 0.48) if item_type == "ammo" or item_type == "shells" else (Color(0.55, 0.8, 1.0) if item_type == "battery" else Color(0.55, 1.0, 0.65))
     pickup.add_child(label)
     add_child(pickup)
     pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup, item_type, amount))
@@ -193,6 +196,10 @@ func _on_pickup_body_entered(body: Node3D, pickup: Area3D, item_type: String, am
         return
     if item_type == "ammo" and body.has_method("collect_ammo"):
         body.collect_ammo(amount)
+    elif item_type == "shells" and body.has_method("collect_shotgun_ammo"):
+        body.collect_shotgun_ammo(amount)
+    elif item_type == "battery" and body.has_method("collect_battery"):
+        body.collect_battery(float(amount))
     elif item_type == "medkit" and body.has_method("collect_medkit"):
         body.collect_medkit()
     pickup.queue_free()
