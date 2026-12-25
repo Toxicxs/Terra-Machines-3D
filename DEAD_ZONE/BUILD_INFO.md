@@ -1,0 +1,1 @@
+Build configuration updated to use the hosted Ubuntu runner and Android SDK setup.
