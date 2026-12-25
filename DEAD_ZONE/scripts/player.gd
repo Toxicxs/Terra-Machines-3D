@@ -12,6 +12,12 @@ var look_touch_id := -1
 var look_last := Vector2.ZERO
 var fire_cooldown := 0.0
 var dead := false
+var muzzle_timer := 0.0
+var weapon_root: Node3D
+var muzzle_flash: OmniLight3D
+var fire_audio: AudioStreamPlayer
+var reload_audio: AudioStreamPlayer
+var dry_audio: AudioStreamPlayer
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
@@ -23,6 +29,8 @@ func _ready():
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     weapon_ray.target_position = Vector3(0, 0, -45)
     weapon_ray.enabled = true
+    _build_weapon()
+    _build_audio()
 
 func _unhandled_input(event):
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -45,6 +53,9 @@ func _physics_process(delta):
     if dead:
         return
     fire_cooldown = maxf(0.0, fire_cooldown - delta)
+    muzzle_timer = maxf(0.0, muzzle_timer - delta)
+    if is_instance_valid(muzzle_flash):
+        muzzle_flash.visible = muzzle_timer > 0.0
     var input_dir = Vector2(
         Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
         Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
@@ -65,13 +76,102 @@ func _physics_process(delta):
     if Input.is_action_just_pressed("fire"):
         shoot()
 
+func _build_weapon():
+    weapon_root = Node3D.new()
+    weapon_root.name = "Pistola_3D"
+    weapon_root.position = Vector3(0.27, -0.24, -0.48)
+    camera.add_child(weapon_root)
+    var dark_metal = _material(Color(0.105, 0.12, 0.13), 0.32, 0.72)
+    var slide_metal = _material(Color(0.28, 0.30, 0.31), 0.24, 0.82)
+    var grip_mat = _material(Color(0.055, 0.045, 0.035), 0.92, 0.0)
+    _add_box(weapon_root, "Corpo", Vector3(0.0, 0.035, 0.0), Vector3(0.105, 0.13, 0.34), dark_metal)
+    _add_box(weapon_root, "Ferrolho", Vector3(0.0, 0.105, -0.025), Vector3(0.092, 0.075, 0.31), slide_metal)
+    _add_box(weapon_root, "Cano", Vector3(0.0, 0.055, -0.205), Vector3(0.047, 0.047, 0.12), dark_metal)
+    _add_box(weapon_root, "Empunhadura", Vector3(0.0, -0.105, 0.075), Vector3(0.085, 0.22, 0.12), grip_mat, deg_to_rad(-12))
+    _add_box(weapon_root, "GuardaMato", Vector3(0.0, -0.055, -0.035), Vector3(0.075, 0.018, 0.105), slide_metal)
+    _add_box(weapon_root, "MiraFrontal", Vector3(0.0, 0.15, -0.16), Vector3(0.018, 0.025, 0.025), slide_metal)
+    muzzle_flash = OmniLight3D.new()
+    muzzle_flash.name = "ClarãoDoDisparo"
+    muzzle_flash.position = Vector3(0, 0.06, -0.28)
+    muzzle_flash.light_color = Color(1.0, 0.68, 0.25)
+    muzzle_flash.light_energy = 2.2
+    muzzle_flash.omni_range = 3.5
+    muzzle_flash.visible = false
+    weapon_root.add_child(muzzle_flash)
+
+func _material(color: Color, roughness_value: float, metallic_value: float) -> StandardMaterial3D:
+    var mat = StandardMaterial3D.new()
+    mat.albedo_color = color
+    mat.roughness = roughness_value
+    mat.metallic = metallic_value
+    return mat
+
+func _add_box(parent: Node3D, label: String, pos: Vector3, dimensions: Vector3, mat: Material, tilt: float = 0.0):
+    var mesh_node = MeshInstance3D.new()
+    mesh_node.name = label
+    var mesh = BoxMesh.new()
+    mesh.size = dimensions
+    mesh.material = mat
+    mesh_node.mesh = mesh
+    mesh_node.position = pos
+    mesh_node.rotation.x = tilt
+    parent.add_child(mesh_node)
+
+func _build_audio():
+    fire_audio = AudioStreamPlayer.new()
+    fire_audio.name = "SomDisparo"
+    fire_audio.volume_db = -5.0
+    camera.add_child(fire_audio)
+    fire_audio.stream = _make_sound(105.0, 0.19, 0.85, 0.72)
+    reload_audio = AudioStreamPlayer.new()
+    reload_audio.name = "SomRecarga"
+    reload_audio.volume_db = -7.0
+    camera.add_child(reload_audio)
+    reload_audio.stream = _make_sound(620.0, 0.32, 0.42, 0.18)
+    dry_audio = AudioStreamPlayer.new()
+    dry_audio.name = "SomSemMunicao"
+    dry_audio.volume_db = -10.0
+    camera.add_child(dry_audio)
+    dry_audio.stream = _make_sound(850.0, 0.07, 0.22, 0.0)
+
+func _make_sound(frequency: float, duration: float, volume: float, noise_mix: float) -> AudioStreamWAV:
+    var rate := 22050
+    var count := int(rate * duration)
+    var bytes := PackedByteArray()
+    bytes.resize(count * 2)
+    for i in range(count):
+        var t := float(i) / float(rate)
+        var envelope := pow(1.0 - float(i) / float(count), 2.2)
+        var tone := sin(TAU * frequency * t) * (1.0 - noise_mix)
+        var noise := randf_range(-1.0, 1.0) * noise_mix
+        var sample := clampf((tone + noise) * envelope * volume, -1.0, 1.0)
+        bytes.encode_s16(i * 2, int(sample * 32767.0))
+    var stream := AudioStreamWAV.new()
+    stream.format = AudioStreamWAV.FORMAT_16_BITS
+    stream.mix_rate = rate
+    stream.stereo = false
+    stream.data = bytes
+    return stream
+
 func shoot():
     if dead:
         return
-    if fire_cooldown > 0 or ammo <= 0:
+    if fire_cooldown > 0:
+        return
+    if ammo <= 0:
+        if not dry_audio.playing:
+            dry_audio.play()
         return
     fire_cooldown = 0.28
     ammo -= 1
+    if fire_audio:
+        fire_audio.play()
+    muzzle_timer = 0.055
+    if is_instance_valid(weapon_root):
+        var recoil = weapon_root.position
+        weapon_root.position.z = recoil.z + 0.055
+        var tween = create_tween()
+        tween.tween_property(weapon_root, "position", recoil, 0.12)
     if weapon_ray.is_colliding():
         var hit = weapon_ray.get_collider()
         if hit and hit.has_method("take_damage"):
@@ -92,5 +192,9 @@ func is_dead() -> bool:
     return dead
 
 func reload_weapon():
+    if dead:
+        return
     ammo = 12
+    if reload_audio:
+        reload_audio.play()
     get_tree().call_group("hud", "update_ammo", ammo)
