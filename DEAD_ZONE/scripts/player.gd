@@ -47,7 +47,9 @@ func _physics_process(delta):
         Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
     )
     if input_dir.length() < 0.1:
-        input_dir = _mobile_move_vector()
+        var huds = get_tree().get_nodes_in_group("hud")
+        if not huds.is_empty() and huds[0].has_method("get_move_vector"):
+            input_dir = huds[0].get_move_vector()
     input_dir = input_dir.limit_length()
     var direction = (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
     velocity.x = direction.x * walk_speed
@@ -59,14 +61,6 @@ func _physics_process(delta):
     move_and_slide()
     if Input.is_action_just_pressed("fire"):
         shoot()
-
-func _mobile_move_vector() -> Vector2:
-    var v := Vector2.ZERO
-    if Input.is_key_pressed(KEY_W): v.y -= 1
-    if Input.is_key_pressed(KEY_S): v.y += 1
-    if Input.is_key_pressed(KEY_A): v.x -= 1
-    if Input.is_key_pressed(KEY_D): v.x += 1
-    return v
 
 func shoot():
     if fire_cooldown > 0 or ammo <= 0:
