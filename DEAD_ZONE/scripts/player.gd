@@ -28,18 +28,13 @@ func _unhandled_input(event):
         rotate_y(-event.relative.x * mouse_sensitivity)
         head.rotate_x(-event.relative.y * mouse_sensitivity)
         head.rotation.x = clamp(head.rotation.x, deg_to_rad(-85), deg_to_rad(85))
-    elif event is InputEventScreenTouch:
-        if event.pressed and event.position.x > get_viewport().size.x * 0.42:
-            look_touch_id = event.index
-            look_last = event.position
-        elif not event.pressed and event.index == look_touch_id:
-            look_touch_id = -1
-    elif event is InputEventScreenDrag and event.index == look_touch_id:
-        var delta = event.position - look_last
-        look_last = event.position
-        rotate_y(-delta.x * touch_sensitivity)
-        head.rotate_x(-delta.y * touch_sensitivity)
-        head.rotation.x = clamp(head.rotation.x, deg_to_rad(-85), deg_to_rad(85))
+
+func look_by_touch(delta: Vector2):
+    if dead:
+        return
+    rotate_y(-delta.x * touch_sensitivity)
+    head.rotate_x(-delta.y * touch_sensitivity)
+    head.rotation.x = clamp(head.rotation.x, deg_to_rad(-85), deg_to_rad(85))
 
 func _physics_process(delta):
     if dead:

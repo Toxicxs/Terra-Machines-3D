@@ -4,6 +4,8 @@ var health_label: Label
 var ammo_label: Label
 var message_label: Label
 var move_touch_id := -1
+var look_touch_id := -1
+var look_last := Vector2.ZERO
 var move_vector := Vector2.ZERO
 var joystick_base: Panel
 var joystick_knob: Panel
@@ -18,16 +20,19 @@ func _ready():
     add_child(root)
 
     health_label = Label.new()
+    health_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     health_label.position = Vector2(24, 20)
     health_label.add_theme_font_size_override("font_size", 25)
     root.add_child(health_label)
 
     ammo_label = Label.new()
+    ammo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     ammo_label.position = Vector2(24, 54)
     ammo_label.add_theme_font_size_override("font_size", 23)
     root.add_child(ammo_label)
 
     message_label = Label.new()
+    message_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     message_label.anchor_left = 0.2
     message_label.anchor_right = 0.8
     message_label.anchor_top = 0.12
@@ -37,6 +42,7 @@ func _ready():
 
     var cross = Label.new()
     cross.text = "+"
+    cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
     cross.anchor_left = 0.5
     cross.anchor_top = 0.5
     cross.anchor_right = 0.5
@@ -90,21 +96,33 @@ func _create_joystick(root: Control):
     root.add_child(joystick_knob)
 
 func _input(event):
-    if event is InputEventScreenTouch and event.pressed:
-        var player = get_tree().get_first_node_in_group("player")
-        if is_instance_valid(player) and player.has_method("is_dead") and player.is_dead():
-            get_tree().reload_current_scene()
-            return
     if event is InputEventScreenTouch:
-        if event.pressed and move_touch_id == -1:
+        if event.pressed:
+            var player = get_tree().get_first_node_in_group("player")
+            if is_instance_valid(player) and player.has_method("is_dead") and player.is_dead():
+                get_tree().reload_current_scene()
+                return
             var screen_size = get_viewport().get_visible_rect().size
-            if event.position.x < screen_size.x * 0.42 and event.position.y > screen_size.y * 0.52:
+            if event.position.x < screen_size.x * 0.42 and event.position.y > screen_size.y * 0.42 and move_touch_id == -1:
                 move_touch_id = event.index
                 _update_joystick(event.position)
-        elif not event.pressed and event.index == move_touch_id:
-            _reset_joystick()
-    elif event is InputEventScreenDrag and event.index == move_touch_id:
-        _update_joystick(event.position)
+            elif event.position.x >= screen_size.x * 0.42 and look_touch_id == -1:
+                look_touch_id = event.index
+                look_last = event.position
+        else:
+            if event.index == move_touch_id:
+                _reset_joystick()
+            if event.index == look_touch_id:
+                look_touch_id = -1
+    elif event is InputEventScreenDrag:
+        if event.index == move_touch_id:
+            _update_joystick(event.position)
+        elif event.index == look_touch_id:
+            var delta = event.position - look_last
+            look_last = event.position
+            var player = get_tree().get_first_node_in_group("player")
+            if is_instance_valid(player) and player.has_method("look_by_touch"):
+                player.look_by_touch(delta)
 
 func _update_joystick(touch_position: Vector2):
     var offset = touch_position - joystick_center
