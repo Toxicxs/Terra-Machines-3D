@@ -89,13 +89,23 @@ jobs:
           download_optional() {
             url="$1"
             output="$2"
-            if curl --connect-timeout 10 --max-time 20 -fLsS "$url" -o "$output"; then
-              if [ ! -s "$output" ] || [ "$(wc -c < "$output")" -le 1000 ]; then
-                echo "::warning::Audio file invalid or empty: $output"
-                rm -f "$output"
+            downloaded=0
+            for attempt in 1 2 3 4; do
+              if curl --connect-timeout 15 --max-time 35 -fLsS \
+                -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" \
+                -e "https://sfxmint.com/sets/zombie-survival" \
+                --retry 2 --retry-all-errors --retry-delay 3 "$url" -o "$output"; then
+                if [ -s "$output" ] && [ "$(wc -c < "$output")" -gt 1000 ]; then
+                  downloaded=1
+                  break
+                fi
               fi
-            else
-              echo "::warning::Audio host unavailable or rate-limited; using built-in fallback for $output"
+              rm -f "$output"
+              echo "Audio download attempt $attempt failed; waiting before retry."
+              sleep 8
+            done
+            if [ "$downloaded" -ne 1 ]; then
+              echo "::warning::Audio host unavailable after retries; using built-in fallback for $output"
               rm -f "$output"
             fi
           }
