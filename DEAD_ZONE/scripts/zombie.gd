@@ -81,41 +81,56 @@ func _process(delta):
         head_mesh.rotation.z = sin(animation_clock * 2.2) * 0.06
 
 func _build_zombie_rig():
-    var limb_mat = StandardMaterial3D.new()
-    limb_mat.albedo_color = skin_color
-    limb_mat.roughness = 0.98
+    var limb_mat = _make_mat(skin_color, 0.98)
     body_mesh = get_node_or_null("Body")
     head_mesh = get_node_or_null("Head")
+    # Os meshes-base antigos ficavam por cima dos detalhes novos.
+    # Mantemos os nós para a animação, mas usamos uma malha visual própria.
     if is_instance_valid(body_mesh):
-        body_mesh.material_override = limb_mat
+        body_mesh.visible = false
     if is_instance_valid(head_mesh):
-        head_mesh.material_override = limb_mat
-    left_arm = _make_limb("Braço esquerdo", Vector3(-0.48, 1.55, 0), limb_mat, 0.16, 0.72)
-    right_arm = _make_limb("Braço direito", Vector3(0.48, 1.55, 0), limb_mat, 0.16, 0.72)
-    left_leg = _make_limb("Perna esquerda", Vector3(-0.22, 0.48, 0), limb_mat, 0.19, 0.72)
-    right_leg = _make_limb("Perna direita", Vector3(0.22, 0.48, 0), limb_mat, 0.19, 0.72)
+        head_mesh.visible = false
 
-    # Silhueta e rosto mais detalhados, construídos com malhas leves para Android.
     var uniform_mat = _make_mat(Color(0.075, 0.105, 0.095) if zombie_type != "runner" else Color(0.16, 0.075, 0.06), 0.96)
-    var torn_mat = _make_mat(Color(0.19, 0.055, 0.045), 0.92)
+    var torn_mat = _make_mat(Color(0.25, 0.045, 0.035), 0.92)
     var bone_mat = _make_mat(Color(0.48, 0.43, 0.34), 0.88)
-    var eye_mat = _make_mat(Color(0.82, 0.12, 0.045), 0.35, true)
-    _add_box("Uniforme rasgado", Vector3(0, 1.12, -0.015), Vector3(0.59, 0.69, 0.34), uniform_mat)
-    _add_sphere("Pescoço", Vector3(0, 1.69, 0), Vector3(0.17, 0.2, 0.16), limb_mat)
-    _add_sphere("Mandíbula", Vector3(0, 1.88, -0.12), Vector3(0.19, 0.12, 0.17), limb_mat)
-    _add_box("Boca ferida", Vector3(0, 1.91, -0.272), Vector3(0.19, 0.035, 0.018), torn_mat)
-    _add_sphere("Olho esquerdo", Vector3(-0.105, 2.035, -0.235), Vector3(0.045, 0.035, 0.025), eye_mat)
-    _add_sphere("Olho direito", Vector3(0.105, 2.035, -0.235), Vector3(0.045, 0.035, 0.025), eye_mat)
-    _add_box("Rasgo uniforme", Vector3(-0.19, 1.02, -0.19), Vector3(0.13, 0.24, 0.025), torn_mat, deg_to_rad(-18))
-    _add_sphere("Mão esquerda", Vector3(-0.49, 0.88, -0.04), Vector3(0.13, 0.15, 0.12), limb_mat)
-    _add_sphere("Mão direita", Vector3(0.49, 0.88, -0.04), Vector3(0.13, 0.15, 0.12), limb_mat)
-    _add_box("Bota esquerda", Vector3(-0.22, 0.12, -0.08), Vector3(0.23, 0.2, 0.36), uniform_mat)
-    _add_box("Bota direita", Vector3(0.22, 0.12, -0.08), Vector3(0.23, 0.2, 0.36), uniform_mat)
+    var eye_mat = _make_mat(Color(0.95, 0.12, 0.035), 0.3, true)
+    var shadow_mat = _make_mat(Color(0.035, 0.018, 0.016), 0.9)
+
+    # Tronco e ombros agora ficam à frente dos membros, sem serem enterrados
+    # na cápsula de colisão original.
+    _add_sphere("Torso", Vector3(0, 1.18, 0), Vector3(0.37, 0.53, 0.25), limb_mat)
+    _add_box("Casaco rasgado", Vector3(0, 1.18, -0.015), Vector3(0.66, 0.72, 0.43), uniform_mat)
+    _add_sphere("Ombro esquerdo", Vector3(-0.39, 1.52, 0), Vector3(0.23, 0.24, 0.24), uniform_mat)
+    _add_sphere("Ombro direito", Vector3(0.39, 1.52, 0), Vector3(0.23, 0.24, 0.24), uniform_mat)
+
+    left_arm = _make_limb("Braço esquerdo", Vector3(-0.48, 1.48, 0), limb_mat, 0.16, 0.78)
+    right_arm = _make_limb("Braço direito", Vector3(0.48, 1.48, 0), limb_mat, 0.16, 0.78)
+    left_leg = _make_limb("Perna esquerda", Vector3(-0.22, 0.48, 0), uniform_mat, 0.19, 0.78)
+    right_leg = _make_limb("Perna direita", Vector3(0.22, 0.48, 0), uniform_mat, 0.19, 0.78)
+
+    _add_sphere("Mão esquerda", Vector3(-0.50, 0.91, -0.06), Vector3(0.15, 0.16, 0.14), limb_mat)
+    _add_sphere("Mão direita", Vector3(0.50, 0.91, -0.06), Vector3(0.15, 0.16, 0.14), limb_mat)
+    _add_box("Bota esquerda", Vector3(-0.22, 0.12, -0.10), Vector3(0.25, 0.22, 0.39), uniform_mat)
+    _add_box("Bota direita", Vector3(0.22, 0.12, -0.10), Vector3(0.25, 0.22, 0.39), uniform_mat)
+
+    # Cabeça com face orientada para a frente do personagem (-Z).
+    _add_sphere("Crânio", Vector3(0, 1.99, 0), Vector3(0.58, 0.66, 0.54), limb_mat)
+    _add_sphere("Mandíbula", Vector3(0, 1.79, -0.16), Vector3(0.39, 0.22, 0.24), limb_mat)
+    _add_box("Boca escura", Vector3(0, 1.84, -0.286), Vector3(0.22, 0.065, 0.025), shadow_mat)
+    for x in [-0.07, -0.02, 0.035, 0.085]:
+        _add_box("Dente", Vector3(x, 1.835, -0.303), Vector3(0.018, 0.035, 0.012), bone_mat)
+    _add_sphere("Olho esquerdo", Vector3(-0.115, 2.045, -0.252), Vector3(0.075, 0.065, 0.055), eye_mat)
+    _add_sphere("Olho direito", Vector3(0.115, 2.045, -0.252), Vector3(0.075, 0.065, 0.055), eye_mat)
+    _add_box("Ferida testa", Vector3(0.02, 2.20, -0.265), Vector3(0.18, 0.045, 0.025), torn_mat, deg_to_rad(-12))
+    _add_box("Rasgo casaco esquerdo", Vector3(-0.20, 1.02, -0.239), Vector3(0.15, 0.26, 0.025), torn_mat, deg_to_rad(-18))
+    _add_box("Rasgo casaco direito", Vector3(0.19, 1.29, -0.239), Vector3(0.12, 0.19, 0.025), torn_mat, deg_to_rad(14))
+
     if zombie_type == "brute" or zombie_type == "boss":
         var armor_mat = _make_mat(Color(0.12, 0.14, 0.15), 0.42, true)
-        _add_box("Peitoral improvisado", Vector3(0, 1.31, -0.19), Vector3(0.68, 0.34, 0.12), armor_mat)
-        _add_box("Ombreira esquerda", Vector3(-0.48, 1.64, 0), Vector3(0.29, 0.2, 0.28), armor_mat)
-        _add_box("Ombreira direita", Vector3(0.48, 1.64, 0), Vector3(0.29, 0.2, 0.28), armor_mat)
+        _add_box("Peitoral blindado", Vector3(0, 1.32, -0.245), Vector3(0.70, 0.34, 0.09), armor_mat)
+        _add_box("Ombreira esquerda", Vector3(-0.46, 1.59, -0.02), Vector3(0.32, 0.22, 0.32), armor_mat, deg_to_rad(-8))
+        _add_box("Ombreira direita", Vector3(0.46, 1.59, -0.02), Vector3(0.32, 0.22, 0.32), armor_mat, deg_to_rad(8))
     if zombie_type == "boss":
         scale = Vector3(1.32, 1.32, 1.32)
         var boss_glow = OmniLight3D.new()
