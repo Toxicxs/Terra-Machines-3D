@@ -8,7 +8,7 @@ extends CharacterBody3D
 
 var player: Node3D
 var zombie_type := "walker"
-var skin_color := Color(0.19, 0.25, 0.20)
+var skin_color := Color(0.34, 0.40, 0.29)
 var attack_timer := 0.0
 var dead := false
 var animation_clock := 0.0
@@ -31,21 +31,21 @@ func configure_variant(kind: String):
             attack_distance = 1.55
             damage = 7
             attack_rate = 1.15
-            skin_color = Color(0.34, 0.22, 0.18)
+            skin_color = Color(0.48, 0.31, 0.25)
         "brute":
             health = 230
             move_speed = 0.82
             attack_distance = 1.9
             damage = 19
             attack_rate = 2.0
-            skin_color = Color(0.25, 0.16, 0.20)
+            skin_color = Color(0.40, 0.25, 0.29)
         "boss":
             health = 680
             move_speed = 0.76
             attack_distance = 2.25
             damage = 27
             attack_rate = 1.7
-            skin_color = Color(0.20, 0.16, 0.18)
+            skin_color = Color(0.42, 0.28, 0.30)
         _:
             health = 100
             move_speed = 1.25
@@ -91,9 +91,10 @@ func _build_zombie_rig():
     if is_instance_valid(head_mesh):
         head_mesh.visible = false
 
-    var uniform_mat = _make_mat(Color(0.075, 0.105, 0.095) if zombie_type != "runner" else Color(0.16, 0.075, 0.06), 0.96)
-    var torn_mat = _make_mat(Color(0.25, 0.045, 0.035), 0.92)
-    var bone_mat = _make_mat(Color(0.48, 0.43, 0.34), 0.88)
+    var uniform_color = Color(0.19, 0.25, 0.20) if zombie_type != "runner" else Color(0.31, 0.13, 0.10)
+    var uniform_mat = _make_mat(uniform_color, 0.88, true)
+    var torn_mat = _make_mat(Color(0.48, 0.075, 0.055), 0.88, true)
+    var bone_mat = _make_mat(Color(0.72, 0.65, 0.48), 0.82)
     var eye_mat = _make_mat(Color(0.95, 0.12, 0.035), 0.3, true)
     var shadow_mat = _make_mat(Color(0.035, 0.018, 0.016), 0.9)
 
@@ -117,6 +118,11 @@ func _build_zombie_rig():
     # Cabeça com face orientada para a frente do personagem (-Z).
     _add_sphere("Crânio", Vector3(0, 1.99, 0), Vector3(0.58, 0.66, 0.54), limb_mat)
     _add_sphere("Mandíbula", Vector3(0, 1.79, -0.16), Vector3(0.39, 0.22, 0.24), limb_mat)
+    _add_sphere("Nariz", Vector3(0, 1.96, -0.292), Vector3(0.105, 0.15, 0.105), limb_mat)
+    _add_sphere("Orelha esquerda", Vector3(-0.285, 1.99, 0.015), Vector3(0.12, 0.19, 0.11), limb_mat)
+    _add_sphere("Orelha direita", Vector3(0.285, 1.99, 0.015), Vector3(0.12, 0.19, 0.11), limb_mat)
+    _add_box("Sobrancelha esquerda", Vector3(-0.115, 2.13, -0.286), Vector3(0.17, 0.055, 0.055), shadow_mat, deg_to_rad(-8))
+    _add_box("Sobrancelha direita", Vector3(0.115, 2.13, -0.286), Vector3(0.17, 0.055, 0.055), shadow_mat, deg_to_rad(8))
     _add_box("Boca escura", Vector3(0, 1.84, -0.286), Vector3(0.22, 0.065, 0.025), shadow_mat)
     for x in [-0.07, -0.02, 0.035, 0.085]:
         _add_box("Dente", Vector3(x, 1.835, -0.303), Vector3(0.018, 0.035, 0.012), bone_mat)
@@ -125,9 +131,12 @@ func _build_zombie_rig():
     _add_box("Ferida testa", Vector3(0.02, 2.20, -0.265), Vector3(0.18, 0.045, 0.025), torn_mat, deg_to_rad(-12))
     _add_box("Rasgo casaco esquerdo", Vector3(-0.20, 1.02, -0.239), Vector3(0.15, 0.26, 0.025), torn_mat, deg_to_rad(-18))
     _add_box("Rasgo casaco direito", Vector3(0.19, 1.29, -0.239), Vector3(0.12, 0.19, 0.025), torn_mat, deg_to_rad(14))
+    _add_box("Faixa uniforme", Vector3(0, 1.48, -0.238), Vector3(0.48, 0.055, 0.035), torn_mat, deg_to_rad(-4))
+    _add_box("Cinto", Vector3(0, 0.91, -0.245), Vector3(0.54, 0.075, 0.045), shadow_mat)
+    _add_box("Fivela", Vector3(0, 0.91, -0.274), Vector3(0.11, 0.09, 0.025), bone_mat)
 
     if zombie_type == "brute" or zombie_type == "boss":
-        var armor_mat = _make_mat(Color(0.12, 0.14, 0.15), 0.42, true)
+        var armor_mat = _make_mat(Color(0.30, 0.34, 0.37), 0.38, true)
         _add_box("Peitoral blindado", Vector3(0, 1.32, -0.245), Vector3(0.70, 0.34, 0.09), armor_mat)
         _add_box("Ombreira esquerda", Vector3(-0.46, 1.59, -0.02), Vector3(0.32, 0.22, 0.32), armor_mat, deg_to_rad(-8))
         _add_box("Ombreira direita", Vector3(0.46, 1.59, -0.02), Vector3(0.32, 0.22, 0.32), armor_mat, deg_to_rad(8))
