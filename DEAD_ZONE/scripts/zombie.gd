@@ -290,6 +290,8 @@ func _build_zombie_audio():
     groan_audio.unit_size = 5.0
     add_child(groan_audio)
     groan_audio.stream = _make_groan(82.0, 0.85, 0.52)
+    if ResourceLoader.exists("res://assets/audio/growl.mp3"):
+        groan_audio.stream = load("res://assets/audio/growl.mp3")
     attack_audio = AudioStreamPlayer3D.new()
     attack_audio.name = "GrunhidoAtaque"
     attack_audio.volume_db = -1.0
@@ -297,6 +299,8 @@ func _build_zombie_audio():
     attack_audio.unit_size = 5.0
     add_child(attack_audio)
     attack_audio.stream = _make_groan(118.0, 0.38, 0.7)
+    if ResourceLoader.exists("res://assets/audio/roar.mp3"):
+        attack_audio.stream = load("res://assets/audio/roar.mp3")
 
 func _make_groan(frequency: float, duration: float, volume: float) -> AudioStreamWAV:
     var rate := 22050
