@@ -28,6 +28,10 @@ var muzzle_flash: OmniLight3D
 var fire_audio: AudioStreamPlayer
 var reload_audio: AudioStreamPlayer
 var dry_audio: AudioStreamPlayer
+var footstep_audio: AudioStreamPlayer
+var heal_audio: AudioStreamPlayer
+var heartbeat_audio: AudioStreamPlayer
+var footstep_cooldown := 0.0
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
@@ -98,6 +102,16 @@ func _physics_process(delta):
     else:
         velocity.y = 0
     move_and_slide()
+    footstep_cooldown = maxf(0.0, footstep_cooldown - delta)
+    if is_on_floor() and input_dir.length() > 0.18 and footstep_cooldown <= 0.0:
+        if is_instance_valid(footstep_audio) and not footstep_audio.playing:
+            footstep_audio.pitch_scale = randf_range(0.94, 1.06)
+            footstep_audio.play()
+        footstep_cooldown = 0.62
+    if health <= 35 and is_instance_valid(heartbeat_audio) and not heartbeat_audio.playing:
+        heartbeat_audio.play()
+    elif health > 35 and is_instance_valid(heartbeat_audio) and heartbeat_audio.playing:
+        heartbeat_audio.stop()
     if Input.is_action_just_pressed("fire"):
         shoot()
 
@@ -215,6 +229,38 @@ func _build_audio():
     camera.add_child(shotgun_audio)
     shotgun_audio.stream = _make_sound(68.0, 0.42, 1.0, 0.92)
 
+    footstep_audio = AudioStreamPlayer.new()
+    footstep_audio.name = "PassosJogador"
+    footstep_audio.volume_db = -12.0
+    camera.add_child(footstep_audio)
+    footstep_audio.stream = _make_sound(72.0, 0.16, 0.22, 0.82)
+
+    heal_audio = AudioStreamPlayer.new()
+    heal_audio.name = "SomKitMedico"
+    heal_audio.volume_db = -7.0
+    camera.add_child(heal_audio)
+    heal_audio.stream = _make_sound(520.0, 0.28, 0.28, 0.22)
+
+    heartbeat_audio = AudioStreamPlayer.new()
+    heartbeat_audio.name = "BatimentoBaixaVida"
+    heartbeat_audio.volume_db = -14.0
+    camera.add_child(heartbeat_audio)
+    heartbeat_audio.stream = _make_sound(48.0, 0.42, 0.35, 0.18)
+
+    if ResourceLoader.exists("res://assets/audio/gunshot.mp3"):
+        fire_audio.stream = load("res://assets/audio/gunshot.mp3")
+    if ResourceLoader.exists("res://assets/audio/shotgun.mp3"):
+        shotgun_audio.stream = load("res://assets/audio/shotgun.mp3")
+    if ResourceLoader.exists("res://assets/audio/reload.mp3"):
+        reload_audio.stream = load("res://assets/audio/reload.mp3")
+    if ResourceLoader.exists("res://assets/audio/footsteps.mp3"):
+        footstep_audio.stream = load("res://assets/audio/footsteps.mp3")
+    if ResourceLoader.exists("res://assets/audio/heal.mp3"):
+        heal_audio.stream = load("res://assets/audio/heal.mp3")
+    if ResourceLoader.exists("res://assets/audio/heartbeat.mp3"):
+        heartbeat_audio.stream = load("res://assets/audio/heartbeat.mp3")
+        heartbeat_audio.finished.connect(_restart_heartbeat_if_needed)
+
 func _make_sound(frequency: float, duration: float, volume: float, noise_mix: float) -> AudioStreamWAV:
     var rate := 22050
     var count := int(rate * duration)
@@ -275,6 +321,10 @@ func shoot():
     get_tree().call_group("hud", "update_ammo", shotgun_ammo if current_weapon == "shotgun" else ammo)
     _sync_equipment_hud()
 
+func _restart_heartbeat_if_needed():
+    if health <= 35 and not dead and is_instance_valid(heartbeat_audio):
+        heartbeat_audio.play()
+
 func take_damage(amount: int):
     if dead:
         return
@@ -334,6 +384,8 @@ func use_medkit():
         return
     medkits -= 1
     health = mini(max_health, health + 45)
+    if is_instance_valid(heal_audio):
+        heal_audio.play()
     get_tree().call_group("hud", "update_health", health)
     get_tree().call_group("hud", "update_inventory", reserve_ammo, medkits)
     get_tree().call_group("hud", "show_message", "KIT MÉDICO UTILIZADO")
