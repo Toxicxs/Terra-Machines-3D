@@ -98,26 +98,32 @@ func _build_zombie_rig():
     var eye_mat = _make_mat(Color(0.95, 0.12, 0.035), 0.3, true)
     var shadow_mat = _make_mat(Color(0.035, 0.018, 0.016), 0.9)
 
-    # Tronco e ombros agora ficam à frente dos membros, sem serem enterrados
-    # na cápsula de colisão original.
-    _add_sphere("Torso", Vector3(0, 1.18, 0), Vector3(0.37, 0.53, 0.25), limb_mat)
-    _add_box("Casaco rasgado", Vector3(0, 1.18, -0.015), Vector3(0.66, 0.72, 0.43), uniform_mat)
-    _add_sphere("Ombro esquerdo", Vector3(-0.39, 1.52, 0), Vector3(0.23, 0.24, 0.24), uniform_mat)
-    _add_sphere("Ombro direito", Vector3(0.39, 1.52, 0), Vector3(0.23, 0.24, 0.24), uniform_mat)
+    # Volumes arredondados substituem o bloco do casaco.
+    _add_sphere("Torso", Vector3(0, 1.18, 0), Vector3(0.39, 0.55, 0.27), limb_mat)
+    _add_sphere("Casaco superior", Vector3(0, 1.43, -0.012), Vector3(0.38, 0.34, 0.265), uniform_mat)
+    _add_sphere("Casaco inferior", Vector3(0, 1.08, -0.012), Vector3(0.34, 0.32, 0.25), uniform_mat)
+    _add_sphere("Ombro esquerdo", Vector3(-0.39, 1.52, 0), Vector3(0.24, 0.25, 0.24), uniform_mat)
+    _add_sphere("Ombro direito", Vector3(0.39, 1.52, 0), Vector3(0.24, 0.25, 0.24), uniform_mat)
 
     left_arm = _make_limb("Braço esquerdo", Vector3(-0.48, 1.48, 0), limb_mat, 0.16, 0.78)
     right_arm = _make_limb("Braço direito", Vector3(0.48, 1.48, 0), limb_mat, 0.16, 0.78)
     left_leg = _make_limb("Perna esquerda", Vector3(-0.22, 0.48, 0), uniform_mat, 0.19, 0.78)
     right_leg = _make_limb("Perna direita", Vector3(0.22, 0.48, 0), uniform_mat, 0.19, 0.78)
 
-    _add_sphere("Mão esquerda", Vector3(-0.50, 0.91, -0.06), Vector3(0.15, 0.16, 0.14), limb_mat)
-    _add_sphere("Mão direita", Vector3(0.50, 0.91, -0.06), Vector3(0.15, 0.16, 0.14), limb_mat)
-    _add_box("Bota esquerda", Vector3(-0.22, 0.12, -0.10), Vector3(0.25, 0.22, 0.39), uniform_mat)
-    _add_box("Bota direita", Vector3(0.22, 0.12, -0.10), Vector3(0.25, 0.22, 0.39), uniform_mat)
+    _add_sphere("Palma esquerda", Vector3(-0.50, 0.91, -0.06), Vector3(0.14, 0.15, 0.13), limb_mat)
+    _add_sphere("Palma direita", Vector3(0.50, 0.91, -0.06), Vector3(0.14, 0.15, 0.13), limb_mat)
+    for finger in range(4):
+        var finger_x = -0.59 + finger * 0.055
+        _add_sphere("Dedo esquerdo", Vector3(finger_x, 0.82, -0.09), Vector3(0.035, 0.11, 0.04), limb_mat)
+        _add_sphere("Dedo direito", Vector3(-finger_x, 0.82, -0.09), Vector3(0.035, 0.11, 0.04), limb_mat)
+    _add_sphere("Bota esquerda", Vector3(-0.22, 0.14, -0.10), Vector3(0.16, 0.17, 0.25), uniform_mat)
+    _add_sphere("Bota direita", Vector3(0.22, 0.14, -0.10), Vector3(0.16, 0.17, 0.25), uniform_mat)
 
     # Cabeça com face orientada para a frente do personagem (-Z).
-    _add_sphere("Crânio", Vector3(0, 1.99, 0), Vector3(0.58, 0.66, 0.54), limb_mat)
-    _add_sphere("Mandíbula", Vector3(0, 1.79, -0.16), Vector3(0.39, 0.22, 0.24), limb_mat)
+    _add_sphere("Crânio", Vector3(0, 2.00, 0), Vector3(0.49, 0.62, 0.46), limb_mat)
+    _add_sphere("Bochecha esquerda", Vector3(-0.22, 1.88, -0.18), Vector3(0.20, 0.23, 0.22), limb_mat)
+    _add_sphere("Bochecha direita", Vector3(0.22, 1.88, -0.18), Vector3(0.20, 0.23, 0.22), limb_mat)
+    _add_sphere("Mandíbula", Vector3(0, 1.78, -0.16), Vector3(0.34, 0.20, 0.23), limb_mat)
     _add_sphere("Nariz", Vector3(0, 1.96, -0.292), Vector3(0.105, 0.15, 0.105), limb_mat)
     _add_sphere("Orelha esquerda", Vector3(-0.285, 1.99, 0.015), Vector3(0.12, 0.19, 0.11), limb_mat)
     _add_sphere("Orelha direita", Vector3(0.285, 1.99, 0.015), Vector3(0.12, 0.19, 0.11), limb_mat)
@@ -137,9 +143,9 @@ func _build_zombie_rig():
 
     if zombie_type == "brute" or zombie_type == "boss":
         var armor_mat = _make_mat(Color(0.30, 0.34, 0.37), 0.38, true)
-        _add_box("Peitoral blindado", Vector3(0, 1.32, -0.245), Vector3(0.70, 0.34, 0.09), armor_mat)
-        _add_box("Ombreira esquerda", Vector3(-0.46, 1.59, -0.02), Vector3(0.32, 0.22, 0.32), armor_mat, deg_to_rad(-8))
-        _add_box("Ombreira direita", Vector3(0.46, 1.59, -0.02), Vector3(0.32, 0.22, 0.32), armor_mat, deg_to_rad(8))
+        _add_sphere("Peitoral blindado", Vector3(0, 1.34, -0.22), Vector3(0.39, 0.25, 0.105), armor_mat)
+        _add_sphere("Ombreira esquerda", Vector3(-0.44, 1.57, -0.015), Vector3(0.23, 0.18, 0.23), armor_mat)
+        _add_sphere("Ombreira direita", Vector3(0.44, 1.57, -0.015), Vector3(0.23, 0.18, 0.23), armor_mat)
     if zombie_type == "boss":
         scale = Vector3(1.32, 1.32, 1.32)
         var boss_glow = OmniLight3D.new()
@@ -176,6 +182,8 @@ func _add_sphere(label: String, pos: Vector3, dimensions: Vector3, mat: Material
     var mesh := SphereMesh.new()
     mesh.radius = 0.5
     mesh.height = 1.0
+    mesh.radial_segments = 24
+    mesh.rings = 16
     mesh.material = mat
     node.mesh = mesh
     node.position = pos
@@ -191,6 +199,8 @@ func _make_limb(label: String, pos: Vector3, mat: Material, radius: float, heigh
     var capsule = CapsuleMesh.new()
     capsule.radius = radius
     capsule.height = height
+    capsule.radial_segments = 16
+    capsule.rings = 8
     capsule.material = mat
     mesh_instance.mesh = capsule
     mesh_instance.position.y = -height * 0.43
