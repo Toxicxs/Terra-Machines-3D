@@ -13,6 +13,9 @@ This file records third-party assets staged by the Android build workflow. The g
   - Assault carbine: https://cdn.3dassets.dev/assets/19436/v1/model.glb
 - **Humanoid animations and mannequin:** KinemIQ Free Game Animations — 35 humanoid animations on a shared skeleton plus mannequin, GLB, CC0 1.0. Source: https://github.com/Kinemiq/free-game-animations/releases/tag/v1.0.
 
+
+- **Zombie-survival sound effects:** SFXMint Zombie Survival set — 16 CC0 1.0 effects, including zombie growl/roar, gunshots, shotgun, reload, footsteps, heal, heartbeat, door creak and rain. Source and exact selected files: https://sfxmint.com/sets/zombie-survival. The Android workflow imports 12 MP3 cues into `DEAD_ZONE/assets/audio/` and the player/zombie/game scripts load the relevant local files; no network access is used at runtime.
+
 ## Planned next integration
 
 - Connect the selected weapon GLBs to the existing pistol / shotgun switching, firing, reload and touch controls.
