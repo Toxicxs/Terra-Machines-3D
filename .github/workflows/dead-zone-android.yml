@@ -57,6 +57,28 @@ jobs:
           echo "Imported CC0 assets:"
           find DEAD_ZONE/assets -type f \( -name '*.glb' -o -name '*.gltf' \) -printf '%p %k KB\\n' | sort
 
+      - name: Download CC0 zombie survival sound effects
+        run: |
+          mkdir -p DEAD_ZONE/assets/audio
+          curl -fL --retry 3 "https://sfxmint.com/dl/horror-growl-04.mp3" -o DEAD_ZONE/assets/audio/growl.mp3
+          curl -fL --retry 3 "https://sfxmint.com/dl/monster-roar-01.mp3" -o DEAD_ZONE/assets/audio/roar.mp3
+          curl -fL --retry 3 "https://sfxmint.com/dl/shotgun-01.mp3" -o DEAD_ZONE/assets/audio/shotgun.mp3
+          curl -fL --retry 3 "https://sfxmint.com/dl/impact-gunshot-08.mp3" -o DEAD_ZONE/assets/audio/gunshot.mp3
+          curl -fL --retry 3 "https://sfxmint.com/dl/mechanical-reload-08.mp3" -o DEAD_ZONE/assets/audio/reload.mp3
+          curl -fL --retry 3 "https://sfxmint.com/dl/footsteps-gravel-19.mp3" -o DEAD_ZONE/assets/audio/footsteps.mp3
+          curl -fL --retry 3 "https://sfxmint.com/dl/magic-scifi-heal-01.mp3" -o DEAD_ZONE/assets/audio/heal.mp3
+          curl -fL --retry 3 "https://sfxmint.com/dl/horror-heartbeat-34.mp3" -o DEAD_ZONE/assets/audio/heartbeat.mp3
+          curl -fL --retry 3 "https://sfxmint.com/dl/door-creak-05.mp3" -o DEAD_ZONE/assets/audio/door-creak.mp3
+          curl -fL --retry 3 "https://sfxmint.com/dl/ambience-rain-05.mp3" -o DEAD_ZONE/assets/audio/rain.mp3
+          curl -fL --retry 3 "https://sfxmint.com/dl/glass-shatter-01.mp3" -o DEAD_ZONE/assets/audio/glass.mp3
+          curl -fL --retry 3 "https://sfxmint.com/dl/impact-explosion-02.mp3" -o DEAD_ZONE/assets/audio/explosion.mp3
+          for sound in DEAD_ZONE/assets/audio/*.mp3; do
+            test -s "$sound"
+            test "$(wc -c < "$sound")" -gt 1000
+          done
+          echo "Imported CC0 audio files:"
+          ls -lh DEAD_ZONE/assets/audio/
+
       - name: Export Android APK with Godot 4.3
         uses: firebelley/godot-export@v8.0.0
         with:
