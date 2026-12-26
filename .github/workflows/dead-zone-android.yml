@@ -35,6 +35,28 @@ jobs:
           unzip -j -o /tmp/dead-zone-assets/zombies.zip "3D Zombies Pack/rigged/*.glb" -d DEAD_ZONE/assets/zombies
           test "$(find DEAD_ZONE/assets/zombies -maxdepth 1 -name '*.glb' | wc -l)" -eq 16
 
+      - name: Download CC0 environment, medical, weapon and animation assets
+        run: |
+          mkdir -p DEAD_ZONE/assets/environments DEAD_ZONE/assets/items DEAD_ZONE/assets/weapons DEAD_ZONE/assets/animations /tmp/dead-zone-assets/animations
+
+          curl -fL --retry 3 "https://cdn.3dassets.dev/assets/20021/v1/model.glb" -o DEAD_ZONE/assets/environments/lootable_apartment_interiors.glb
+          curl -fL --retry 3 "https://cdn.3dassets.dev/assets/3073/v1/model.glb" -o DEAD_ZONE/assets/items/field_medicine_recovery.glb
+
+          curl -fL --retry 3 "https://cdn.3dassets.dev/assets/19430/v1/model.glb" -o DEAD_ZONE/assets/weapons/compact_pistol.glb
+          curl -fL --retry 3 "https://cdn.3dassets.dev/assets/19439/v1/model.glb" -o DEAD_ZONE/assets/weapons/pump_shotgun.glb
+          curl -fL --retry 3 "https://cdn.3dassets.dev/assets/19436/v1/model.glb" -o DEAD_ZONE/assets/weapons/assault_carbine.glb
+
+          curl -fL --retry 3 "https://github.com/Kinemiq/free-game-animations/releases/download/v1.0/KinemIQ_Free_Animations_CC0_GLB.zip" -o /tmp/dead-zone-assets/animations/kinemiq-animations.zip
+          unzip -o /tmp/dead-zone-assets/animations/kinemiq-animations.zip -d DEAD_ZONE/assets/animations
+          test -s DEAD_ZONE/assets/environments/lootable_apartment_interiors.glb
+          test -s DEAD_ZONE/assets/items/field_medicine_recovery.glb
+          test -s DEAD_ZONE/assets/weapons/compact_pistol.glb
+          test -s DEAD_ZONE/assets/weapons/pump_shotgun.glb
+          test -s DEAD_ZONE/assets/weapons/assault_carbine.glb
+          test "$(find DEAD_ZONE/assets/animations -type f -name '*.glb' | wc -l)" -ge 1
+          echo "Imported CC0 assets:"
+          find DEAD_ZONE/assets -type f \( -name '*.glb' -o -name '*.gltf' \) -printf '%p %k KB\\n' | sort
+
       - name: Export Android APK with Godot 4.3
         uses: firebelley/godot-export@v8.0.0
         with:
