@@ -1,0 +1,32 @@
+name: Inspect DEAD ZONE Zombie Pack
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download zombie asset release
+        run: |
+          mkdir -p /tmp/zombie-pack
+          curl -fL --retry 3 \
+            "https://github.com/Toxicxs/Terra-Machines-3D/releases/download/zombie-assets-v1/3D.Zombies.Pack.zip" \
+            -o /tmp/zombie-pack/assets.zip
+          unzip -q /tmp/zombie-pack/assets.zip -d /tmp/zombie-pack/extracted
+      - name: Inspect archive contents
+        run: |
+          echo "=== Archive summary ==="
+          du -sh /tmp/zombie-pack/assets.zip
+          echo "=== Model and animation files ==="
+          find /tmp/zombie-pack/extracted -type f \( -iname '*.glb' -o -iname '*.gltf' -o -iname '*.fbx' -o -iname '*.blend' -o -iname '*.png' -o -iname '*.jpg' -o -iname '*.tga' \) -printf '%p | %s bytes\n' | sort | head -300
+          echo "=== All top-level entries ==="
+          find /tmp/zombie-pack/extracted -mindepth 1 -maxdepth 2 -printf '%y %p\n' | sort | head -200
+          echo "=== GLB headers ==="
+          find /tmp/zombie-pack/extracted -type f -iname '*.glb' -print0 | while IFS= read -r -d '' f; do
+            printf '%s: ' "$f"
+            xxd -l 12 -p "$f"
+          done
