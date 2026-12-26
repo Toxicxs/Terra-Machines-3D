@@ -28,6 +28,13 @@ jobs:
       - name: Install Android build packages
         run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
+      - name: Download and install external zombie models
+        run: |
+          mkdir -p /tmp/dead-zone-assets DEAD_ZONE/assets/zombies
+          curl -fL --retry 3 "https://github.com/Toxicxs/Terra-Machines-3D/releases/download/zombie-assets-v1/3D.Zombies.Pack.zip" -o /tmp/dead-zone-assets/zombies.zip
+          unzip -j -o /tmp/dead-zone-assets/zombies.zip "3D Zombies Pack/rigged/*.glb" -d DEAD_ZONE/assets/zombies
+          test "$(find DEAD_ZONE/assets/zombies -maxdepth 1 -name '*.glb' | wc -l)" -eq 16
+
       - name: Export Android APK with Godot 4.3
         uses: firebelley/godot-export@v8.0.0
         with:
