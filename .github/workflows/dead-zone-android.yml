@@ -31,7 +31,7 @@ jobs:
       - name: Download and install external zombie models
         run: |
           mkdir -p /tmp/dead-zone-assets DEAD_ZONE/assets/zombies
-          curl -fL --retry 3 "https://github.com/Toxicxs/Terra-Machines-3D/releases/download/zombie-assets-v1/3D.Zombies.Pack.zip" -o /tmp/dead-zone-assets/zombies.zip
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://github.com/Toxicxs/Terra-Machines-3D/releases/download/zombie-assets-v1/3D.Zombies.Pack.zip" -o /tmp/dead-zone-assets/zombies.zip
           unzip -j -o /tmp/dead-zone-assets/zombies.zip "3D Zombies Pack/rigged/*.glb" -d DEAD_ZONE/assets/zombies
           test "$(find DEAD_ZONE/assets/zombies -maxdepth 1 -name '*.glb' | wc -l)" -eq 16
 
@@ -39,14 +39,14 @@ jobs:
         run: |
           mkdir -p DEAD_ZONE/assets/environments DEAD_ZONE/assets/items DEAD_ZONE/assets/weapons DEAD_ZONE/assets/animations /tmp/dead-zone-assets/animations
 
-          curl -fL --retry 3 "https://cdn.3dassets.dev/assets/20021/v1/model.glb" -o DEAD_ZONE/assets/environments/lootable_apartment_interiors.glb
-          curl -fL --retry 3 "https://cdn.3dassets.dev/assets/3073/v1/model.glb" -o DEAD_ZONE/assets/items/field_medicine_recovery.glb
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://cdn.3dassets.dev/assets/20021/v1/model.glb" -o DEAD_ZONE/assets/environments/lootable_apartment_interiors.glb
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://cdn.3dassets.dev/assets/3073/v1/model.glb" -o DEAD_ZONE/assets/items/field_medicine_recovery.glb
 
-          curl -fL --retry 3 "https://cdn.3dassets.dev/assets/19430/v1/model.glb" -o DEAD_ZONE/assets/weapons/compact_pistol.glb
-          curl -fL --retry 3 "https://cdn.3dassets.dev/assets/19439/v1/model.glb" -o DEAD_ZONE/assets/weapons/pump_shotgun.glb
-          curl -fL --retry 3 "https://cdn.3dassets.dev/assets/19436/v1/model.glb" -o DEAD_ZONE/assets/weapons/assault_carbine.glb
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://cdn.3dassets.dev/assets/19430/v1/model.glb" -o DEAD_ZONE/assets/weapons/compact_pistol.glb
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://cdn.3dassets.dev/assets/19439/v1/model.glb" -o DEAD_ZONE/assets/weapons/pump_shotgun.glb
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://cdn.3dassets.dev/assets/19436/v1/model.glb" -o DEAD_ZONE/assets/weapons/assault_carbine.glb
 
-          curl -fL --retry 3 "https://github.com/Kinemiq/free-game-animations/releases/download/v1.0/KinemIQ_Free_Animations_CC0_GLB.zip" -o /tmp/dead-zone-assets/animations/kinemiq-animations.zip
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://github.com/Kinemiq/free-game-animations/releases/download/v1.0/KinemIQ_Free_Animations_CC0_GLB.zip" -o /tmp/dead-zone-assets/animations/kinemiq-animations.zip
           unzip -o /tmp/dead-zone-assets/animations/kinemiq-animations.zip -d DEAD_ZONE/assets/animations
           test -s DEAD_ZONE/assets/environments/lootable_apartment_interiors.glb
           test -s DEAD_ZONE/assets/items/field_medicine_recovery.glb
@@ -57,21 +57,46 @@ jobs:
           echo "Imported CC0 assets:"
           find DEAD_ZONE/assets -type f \( -name '*.glb' -o -name '*.gltf' \) -printf '%p %k KB\\n' | sort
 
+      - name: Inspect weapon GLB structure before gameplay integration
+        run: |
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          for path in sorted(Path("DEAD_ZONE/assets/weapons").glob("*.glb")):
+              data = path.read_bytes()
+              if data[:4] != b"glTF":
+                  raise SystemExit(f"Invalid GLB header: {path}")
+              version, total = struct.unpack_from("<II", data, 4)
+              length, kind = struct.unpack_from("<I4s", data, 12)
+              if kind != b"JSON":
+                  raise SystemExit(f"Missing JSON chunk: {path}")
+              gltf = json.loads(data[20:20+length].decode("utf-8"))
+              nodes = gltf.get("nodes", [])
+              meshes = gltf.get("meshes", [])
+              scenes = gltf.get("scenes", [])
+              roots = scenes[gltf.get("scene", 0)].get("nodes", []) if scenes else []
+              print(f"\\nMODEL: {path.name} | glTF {version} | {total:,} bytes")
+              print("ROOT NODES:", [nodes[i].get("name", f"node_{i}") for i in roots])
+              print("NODES:", [n.get("name", "unnamed") for n in nodes[:35]])
+              print("MESHES:", [m.get("name", "unnamed") for m in meshes[:35]])
+              print("ANIMATIONS:", [a.get("name", "unnamed") for a in gltf.get("animations", [])])
+          PY
+
       - name: Download CC0 zombie survival sound effects
         run: |
           mkdir -p DEAD_ZONE/assets/audio
-          curl -fL --retry 3 "https://sfxmint.com/dl/horror-growl-04.mp3" -o DEAD_ZONE/assets/audio/growl.mp3
-          curl -fL --retry 3 "https://sfxmint.com/dl/monster-roar-01.mp3" -o DEAD_ZONE/assets/audio/roar.mp3
-          curl -fL --retry 3 "https://sfxmint.com/dl/shotgun-01.mp3" -o DEAD_ZONE/assets/audio/shotgun.mp3
-          curl -fL --retry 3 "https://sfxmint.com/dl/impact-gunshot-08.mp3" -o DEAD_ZONE/assets/audio/gunshot.mp3
-          curl -fL --retry 3 "https://sfxmint.com/dl/mechanical-reload-08.mp3" -o DEAD_ZONE/assets/audio/reload.mp3
-          curl -fL --retry 3 "https://sfxmint.com/dl/footsteps-gravel-19.mp3" -o DEAD_ZONE/assets/audio/footsteps.mp3
-          curl -fL --retry 3 "https://sfxmint.com/dl/magic-scifi-heal-01.mp3" -o DEAD_ZONE/assets/audio/heal.mp3
-          curl -fL --retry 3 "https://sfxmint.com/dl/horror-heartbeat-34.mp3" -o DEAD_ZONE/assets/audio/heartbeat.mp3
-          curl -fL --retry 3 "https://sfxmint.com/dl/door-creak-05.mp3" -o DEAD_ZONE/assets/audio/door-creak.mp3
-          curl -fL --retry 3 "https://sfxmint.com/dl/ambience-rain-05.mp3" -o DEAD_ZONE/assets/audio/rain.mp3
-          curl -fL --retry 3 "https://sfxmint.com/dl/glass-shatter-01.mp3" -o DEAD_ZONE/assets/audio/glass.mp3
-          curl -fL --retry 3 "https://sfxmint.com/dl/impact-explosion-02.mp3" -o DEAD_ZONE/assets/audio/explosion.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/horror-growl-04.mp3" -o DEAD_ZONE/assets/audio/growl.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/monster-roar-01.mp3" -o DEAD_ZONE/assets/audio/roar.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/shotgun-01.mp3" -o DEAD_ZONE/assets/audio/shotgun.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/impact-gunshot-08.mp3" -o DEAD_ZONE/assets/audio/gunshot.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/mechanical-reload-08.mp3" -o DEAD_ZONE/assets/audio/reload.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/footsteps-gravel-19.mp3" -o DEAD_ZONE/assets/audio/footsteps.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/magic-scifi-heal-01.mp3" -o DEAD_ZONE/assets/audio/heal.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/horror-heartbeat-34.mp3" -o DEAD_ZONE/assets/audio/heartbeat.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/door-creak-05.mp3" -o DEAD_ZONE/assets/audio/door-creak.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/ambience-rain-05.mp3" -o DEAD_ZONE/assets/audio/rain.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/glass-shatter-01.mp3" -o DEAD_ZONE/assets/audio/glass.mp3
+          curl --connect-timeout 15 --max-time 45 -fL --retry 3 "https://sfxmint.com/dl/impact-explosion-02.mp3" -o DEAD_ZONE/assets/audio/explosion.mp3
           for sound in DEAD_ZONE/assets/audio/*.mp3; do
             test -s "$sound"
             test "$(wc -c < "$sound")" -gt 1000
