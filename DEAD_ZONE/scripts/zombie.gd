@@ -21,6 +21,10 @@ var body_mesh: MeshInstance3D
 var head_mesh: MeshInstance3D
 var groan_audio: AudioStreamPlayer3D
 var attack_audio: AudioStreamPlayer3D
+var external_model: Node3D
+var external_animation_player: AnimationPlayer
+var current_external_animation := ""
+var external_animation_lock := 0.0
 
 func configure_variant(kind: String):
     zombie_type = kind
@@ -71,6 +75,9 @@ func _process(delta):
             _play_groan()
         groan_timer = randf_range(6.5, 11.0)
     var moving = Vector2(velocity.x, velocity.z).length() > 0.12
+    external_animation_lock = maxf(0.0, external_animation_lock - delta)
+    if is_instance_valid(external_animation_player) and external_animation_lock <= 0.0:
+        _play_external_animation("Zombie Shamble" if moving else "Zombie Idle")
     var swing = sin(animation_clock * (8.0 if moving else 2.0)) * (0.48 if moving else 0.035)
     if is_instance_valid(left_arm):
         left_arm.rotation.x = swing
@@ -81,6 +88,8 @@ func _process(delta):
         head_mesh.rotation.z = sin(animation_clock * 2.2) * 0.06
 
 func _build_zombie_rig():
+    if _build_external_zombie():
+        return
     var limb_mat = _make_mat(skin_color, 0.98)
     body_mesh = get_node_or_null("Body")
     head_mesh = get_node_or_null("Head")
@@ -154,6 +163,69 @@ func _build_zombie_rig():
         boss_glow.omni_range = 2.8
         boss_glow.position = Vector3(0, 2.0, 0)
         add_child(boss_glow)
+
+func _build_external_zombie() -> bool:
+    var candidates: Array[String] = []
+    match zombie_type:
+        "runner":
+            candidates = ["zombie_runner.glb"]
+        "brute":
+            candidates = ["zombie_brute.glb", "zombie_bloater.glb"]
+        "boss":
+            candidates = ["zombie_bloater.glb", "zombie_brute.glb"]
+        _:
+            candidates = [
+                "zombie_bathrobe.glb", "zombie_butcher.glb", "zombie_chef.glb",
+                "zombie_cop.glb", "zombie_green_sweater.glb", "zombie_grocer.glb",
+                "zombie_office_clerk.glb", "zombie_overalls.glb", "zombie_ragged.glb",
+                "zombie_red_dress.glb", "zombie_red_hoodie.glb", "zombie_rotten_suit.glb",
+                "zombie_yellow_hoodie.glb"
+            ]
+    var selected := candidates[randi_range(0, candidates.size() - 1)]
+    var asset_path := "res://assets/zombies/" + selected
+    if not ResourceLoader.exists(asset_path):
+        return false
+    var packed := load(asset_path) as PackedScene
+    if packed == null:
+        return false
+    external_model = packed.instantiate() as Node3D
+    if external_model == null:
+        return false
+    external_model.name = "ExternalZombieModel"
+    add_child(external_model)
+    external_model.position = Vector3.ZERO
+    external_model.scale = Vector3.ONE
+    if is_instance_valid(body_mesh):
+        body_mesh.visible = false
+    if is_instance_valid(head_mesh):
+        head_mesh.visible = false
+    external_animation_player = _find_animation_player(external_model)
+    if is_instance_valid(external_animation_player):
+        _play_external_animation("Zombie Idle")
+    return true
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+    if node is AnimationPlayer:
+        return node as AnimationPlayer
+    for child in node.get_children():
+        var found := _find_animation_player(child)
+        if is_instance_valid(found):
+            return found
+    return null
+
+func _play_external_animation(animation_name: String):
+    if not is_instance_valid(external_animation_player):
+        return
+    if not external_animation_player.has_animation(animation_name):
+        return
+    if current_external_animation == animation_name and external_animation_player.is_playing():
+        return
+    current_external_animation = animation_name
+    external_animation_player.play(animation_name)
+    if zombie_type == "runner" and animation_name == "Zombie Shamble":
+        external_animation_player.speed_scale = 1.25
+    else:
+        external_animation_player.speed_scale = 1.0
 
 func _make_mat(color: Color, roughness: float, glow := false) -> StandardMaterial3D:
     var mat := StandardMaterial3D.new()
@@ -271,6 +343,10 @@ func _physics_process(delta):
         velocity.z = move_toward(velocity.z, 0, move_speed)
         if attack_timer <= 0:
             attack_timer = attack_rate
+            if is_instance_valid(external_animation_player):
+                external_animation_lock = 0.7
+                current_external_animation = ""
+                _play_external_animation("Zombie Attack")
             if is_instance_valid(attack_audio):
                 attack_audio.pitch_scale = randf_range(0.9, 1.12)
                 attack_audio.play()
