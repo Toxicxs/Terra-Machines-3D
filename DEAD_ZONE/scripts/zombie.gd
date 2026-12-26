@@ -195,6 +195,8 @@ func _build_external_zombie() -> bool:
     add_child(external_model)
     external_model.position = Vector3.ZERO
     external_model.scale = Vector3.ONE
+    # Os GLBs do pacote usam frente +Z; o CharacterBody3D do Godot olha para -Z.
+    external_model.rotation.y = PI
     if is_instance_valid(body_mesh):
         body_mesh.visible = false
     if is_instance_valid(head_mesh):
