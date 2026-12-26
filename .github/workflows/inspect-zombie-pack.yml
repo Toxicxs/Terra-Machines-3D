@@ -17,16 +17,56 @@ jobs:
             "https://github.com/Toxicxs/Terra-Machines-3D/releases/download/zombie-assets-v1/3D.Zombies.Pack.zip" \
             -o /tmp/zombie-pack/assets.zip
           unzip -q /tmp/zombie-pack/assets.zip -d /tmp/zombie-pack/extracted
-      - name: Inspect archive contents
+
+      - name: Inspect GLB skeletons and animations
         run: |
-          echo "=== Archive summary ==="
-          du -sh /tmp/zombie-pack/assets.zip
-          echo "=== Model and animation files ==="
-          find /tmp/zombie-pack/extracted -type f \( -iname '*.glb' -o -iname '*.gltf' -o -iname '*.fbx' -o -iname '*.blend' -o -iname '*.png' -o -iname '*.jpg' -o -iname '*.tga' \) -printf '%p | %s bytes\n' | sort | head -300
-          echo "=== All top-level entries ==="
-          find /tmp/zombie-pack/extracted -mindepth 1 -maxdepth 2 -printf '%y %p\n' | sort | head -200
-          echo "=== GLB headers ==="
-          find /tmp/zombie-pack/extracted -type f -iname '*.glb' -print0 | while IFS= read -r -d '' f; do
-            printf '%s: ' "$f"
-            xxd -l 12 -p "$f"
-          done
+          cat > /tmp/inspect_glb.py <<'PY'
+          import json, struct, pathlib
+          root = pathlib.Path("/tmp/zombie-pack/extracted")
+          report = []
+          for path in sorted(root.rglob("*.glb")):
+              data = path.read_bytes()
+              magic, version, total = struct.unpack_from("<III", data, 0)
+              offset = 12
+              doc = None
+              while offset + 8 <= len(data):
+                  length, kind = struct.unpack_from("<II", data, offset)
+                  chunk = data[offset+8:offset+8+length]
+                  if kind == 0x4E4F534A:
+                      doc = json.loads(chunk.decode("utf-8").rstrip("\x00 \t\r\n"))
+                      break
+                  offset += 8 + length
+              if doc is None:
+                  raise RuntimeError(f"GLB JSON chunk missing: {path}")
+              animations = [a.get("name", f"animation_{i}") for i,a in enumerate(doc.get("animations", []))]
+              skins = [len(s.get("joints", [])) for s in doc.get("skins", [])]
+              mesh_names = [m.get("name", f"mesh_{i}") for i,m in enumerate(doc.get("meshes", []))]
+              node_names = [n.get("name", f"node_{i}") for i,n in enumerate(doc.get("nodes", []))]
+              materials = [m.get("name", f"material_{i}") for i,m in enumerate(doc.get("materials", []))]
+              line = {
+                  "file": str(path.relative_to(root)),
+                  "bytes": len(data),
+                  "version": version,
+                  "meshes": len(mesh_names),
+                  "mesh_names": mesh_names[:20],
+                  "nodes": len(node_names),
+                  "skins_joint_counts": skins,
+                  "animations": animations,
+                  "materials": materials[:30],
+                  "images": len(doc.get("images", [])),
+                  "textures": len(doc.get("textures", []))
+              }
+              report.append(line)
+              print(json.dumps(line, ensure_ascii=False))
+          pathlib.Path("/tmp/zombie-pack/report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
+          if len(report) != 16:
+              raise SystemExit(f"Expected 16 GLB models, found {len(report)}")
+          PY
+          python /tmp/inspect_glb.py
+
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEAD-ZONE-Zombie-GLB-Report
+          path: /tmp/zombie-pack/report.json
+          retention-days: 14
