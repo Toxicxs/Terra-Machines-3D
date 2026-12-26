@@ -88,11 +88,11 @@ func _process(delta):
         head_mesh.rotation.z = sin(animation_clock * 2.2) * 0.06
 
 func _build_zombie_rig():
+    body_mesh = get_node_or_null("Body")
+    head_mesh = get_node_or_null("Head")
     if _build_external_zombie():
         return
     var limb_mat = _make_mat(skin_color, 0.98)
-    body_mesh = get_node_or_null("Body")
-    head_mesh = get_node_or_null("Head")
     # Os meshes-base antigos ficavam por cima dos detalhes novos.
     # Mantemos os nós para a animação, mas usamos uma malha visual própria.
     if is_instance_valid(body_mesh):
