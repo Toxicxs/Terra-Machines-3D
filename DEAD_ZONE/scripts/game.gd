@@ -11,11 +11,14 @@ var exit_key_found := false
 var checkpoint_saved := false
 var completed := false
 var flicker_clock := 0.0
+var ambience_audio: AudioStreamPlayer
+var door_audio: AudioStreamPlayer
 const CHECKPOINT_PATH := "user://dead_zone_checkpoint.cfg"
 
 func _ready():
     add_to_group("game")
     _build_hospital()
+    _build_game_audio()
     _spawn_zombies()
     _spawn_pickups()
     call_deferred("_restore_checkpoint")
@@ -37,6 +40,27 @@ func _process(delta):
             var save := ConfigFile.new()
             save.save(CHECKPOINT_PATH)
             get_tree().call_group("hud", "show_message", "HOSPITAL CONCLUÍDO — VOCÊ CONSEGUIU ESCAPAR!")
+
+func _build_game_audio():
+    ambience_audio = AudioStreamPlayer.new()
+    ambience_audio.name = "AmbienteChuvaDistante"
+    ambience_audio.volume_db = -25.0
+    add_child(ambience_audio)
+    if ResourceLoader.exists("res://assets/audio/rain.mp3"):
+        ambience_audio.stream = load("res://assets/audio/rain.mp3")
+        ambience_audio.finished.connect(_restart_ambience)
+        ambience_audio.play()
+
+    door_audio = AudioStreamPlayer.new()
+    door_audio.name = "PortaMetalica"
+    door_audio.volume_db = -9.0
+    add_child(door_audio)
+    if ResourceLoader.exists("res://assets/audio/door-creak.mp3"):
+        door_audio.stream = load("res://assets/audio/door-creak.mp3")
+
+func _restart_ambience():
+    if is_instance_valid(ambience_audio):
+        ambience_audio.play()
 
 func _build_hospital():
     var environment = Environment.new()
@@ -233,6 +257,8 @@ func zombie_killed():
 
 func key_collected():
     exit_key_found = true
+    if is_instance_valid(door_audio) and door_audio.stream != null:
+        door_audio.play()
     get_tree().call_group("hud", "show_message", "CHAVE ENCONTRADA — ELIMINE TODOS OS INFECTADOS")
 
 func _refresh_objective():
